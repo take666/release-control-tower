@@ -7,6 +7,8 @@
 [![Dependencies: 0](https://img.shields.io/badge/dependencies-0-blue.svg)](#why-zero-dependency)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+![Release Control Tower Dashboard](docs/dashboard-preview.png)
+
 ---
 
 ## Why Release Control Tower?
