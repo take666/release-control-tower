@@ -19,6 +19,7 @@ Shipping hybrid mobile apps (Capacitor + Web + Edge backend) usually involves fr
 - **Parses real APKs natively** — includes a pure Node.js ZIP + binary `AndroidManifest.xml` (AXML) parser to verify `packageId`, `versionName`, `versionCode`, and embedded `assets/public/` hashes directly from the built artifact.
 - **Supports multi-version Web OTA & instant rollback** — stage, verify live CDN/Pages file hashes with retries, publish per `versionCode`, stop active rollouts, or roll back to `base` or any prior patch number.
 - **Hardened for local use** — binds strictly to `127.0.0.1`, generates a cryptographic per-session token (`crypto.randomBytes(24)` + `timingSafeEqual`), validates `Host` and `Origin` headers against DNS rebinding/CSRF, passes admin keys in child-process memory only (never written to disk or logs), and invokes an explicit command allowlist with no shell interpolation.
+- **Built-in 5-language Dashboard UI** — instant header language switcher with automatic browser locale detection for **English, 한국어, 日本語, 简体中文, and 繁體中文**.
 
 ---
 
@@ -93,7 +94,7 @@ The server starts on an ephemeral port on `127.0.0.1` and prints a one-time toke
 npm test
 ```
 
-Runs **41 end-to-end security and workflow tests** against an isolated temporary fixture (no external project files or live network calls required).
+Runs **42 end-to-end security and workflow tests** against an isolated temporary fixture (no external project files or live network calls required).
 
 ---
 
@@ -159,6 +160,7 @@ node tools/release.cjs history
 **Release Control Tower**는 외부 npm 패키지 의존성이 전혀 없는(Zero-dependency) 로컬 전용 릴리스 컨트롤 타워 및 CLI입니다.
 
 - **핵심 기능**: Git 커밋/푸시, Cloudflare Pages/Workers 테스트·라이브 배포, Capacitor Android 풀빌드(APK/AAB) 및 QA용 테스트 APK 빌드, 버전코드(`versionCode`)별 멀티 Web OTA 패치 생성·검증·발행·중지·롤백을 한 화면에서 제어합니다.
+- **5개 언어 UI 지원**: 대시보드 상단 메뉴에서 **English / 한국어 / 日本語 / 简体中文 / 繁體中文** 즉시 전환 및 브라우저 언어 자동 감지를 지원합니다.
 - **자동 릴리스 판결**: 실제 APK 내부의 `AndroidManifest.xml`(AXML)과 웹 파일 SHA-256 해시, 그리고 네이티브 지문(`android/`, `capacitor.config.json`)을 비교해 **서버만 배포 / OTA 패치 / 풀빌드 필수** 여부를 자동으로 판단합니다.
 - **로컬 보안 설계**: `127.0.0.1` 전용 바인딩, 실행 시마다 생성되는 192-bit 세션 토큰, `Host`/`Origin` 검증, 허용 명령 화이트리스트, 관리자 키 메모리 전용 전달(디스크·로그 미저장)을 적용했으며 `npm test`(41개 E2E 보안·워크플로 테스트)로 자동 검증합니다.
 - **빠른 시작**: `release/release.config.example.json`을 `release/release.config.json`으로 복사해 프로젝트 정보를 입력한 뒤 `npm start`(또는 `release-tower.bat`)로 실행하세요.

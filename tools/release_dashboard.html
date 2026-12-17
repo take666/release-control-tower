@@ -1,16 +1,17 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>릴리스 컨트롤 타워</title>
+<title>Release Control Tower · 릴리스 컨트롤 타워</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.5 "Malgun Gothic", "맑은 고딕", system-ui, sans-serif; background: #09101d; color: #e2e8f0; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif; background: #09101d; color: #e2e8f0; }
   header { padding: 14px 20px; border-bottom: 1px solid #1e293b; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #0d1628; }
   header h1 { font-size: 18px; margin: 0; }
   header .sub { color: #94a3b8; font-size: 12px; }
+  header select#langSelect { width: auto; padding: 6px 10px; font-size: 13px; font-weight: 600; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; border-radius: 7px; cursor: pointer; }
   main { padding: 16px 20px 44px; display: grid; gap: 16px; max-width: 1320px; margin: 0 auto; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
   .card, .panel { background: #111a2e; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; }
@@ -71,7 +72,7 @@
   .area-chip.data { background: #14532d; color: #bbf7d0; }
   #panelOta table { table-layout: fixed; width: 100%; }
   #panelOta th:first-child, #panelOta td:first-child { overflow-wrap: anywhere; white-space: normal; }
-  #panelOta th:nth-child(2), #panelOta td:nth-child(2) { width: 52px; white-space: nowrap; }
+  #panelOta th:nth-child(2), #panelOta td:nth-child(2) { width: 70px; white-space: nowrap; }
   #panelOta th:last-child, #panelOta td:last-child { width: 85px; white-space: nowrap; }
   #otaSummary { color: #93c5fd; }
   #flow { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -85,233 +86,1456 @@
 </head>
 <body>
 <header>
-  <h1 id="pageTitle">릴리스 컨트롤 타워</h1>
+  <h1 id="pageTitle">Release Control Tower</h1>
   <span class="sub" id="ver"></span>
   <span style="flex:1"></span>
   <a class="btn-link secondary" id="linkOpsHub" href="#" target="_blank" rel="noopener" style="display:none">OPS Hub ↗</a>
-  <a class="btn-link secondary" id="linkSheet" href="#" target="_blank" rel="noopener" style="display:none">구글 시트 ↗</a>
-  <button class="secondary" id="refresh">🔄 새로고침</button>
+  <a class="btn-link secondary" id="linkSheet" href="#" target="_blank" rel="noopener" style="display:none" data-i18n="sheetLink">Google Sheet ↗</a>
+  <select id="langSelect" aria-label="Language" title="Language / 언어 / 言語 / 语言">
+    <option value="en">🌐 English</option>
+    <option value="ko">🌐 한국어</option>
+    <option value="ja">🌐 日本語</option>
+    <option value="zh-CN">🌐 简体中文</option>
+    <option value="zh-TW">🌐 繁體中文</option>
+  </select>
+  <button class="secondary" id="refresh" data-i18n="refreshBtn">🔄 Refresh</button>
 </header>
 
 <main>
   <div id="err" class="err" hidden></div>
 
-  <!-- 자동 판결 배너 -->
+  <!-- Automatic release verdict banner -->
   <section class="guide info" id="releaseSplit"></section>
-  <section id="guideBox" class="guide">상태를 분석하는 중...</section>
+  <section id="guideBox" class="guide" data-i18n="analyzing">Analyzing release status...</section>
   <a id="jobBanner" href="#logPanel" class="guide info" hidden></a>
   <div id="reason" class="warn" hidden></div>
 
   <section class="panels" id="flow">
     <div class="panel" id="panelOta">
-      <h2><span>1. OTA 패치 만들기</span><span class="pill" id="badgeOta">-</span></h2>
-      <label for="otaCode">OTA 대상 · 미출시 버전은 조회와 중지만 가능</label>
+      <h2><span data-i18n="step1Title">1. Create OTA Patch</span><span class="pill" id="badgeOta">-</span></h2>
+      <label for="otaCode" data-i18n="otaTargetLabel">OTA Target · Unreleased versions are view/stop only</label>
       <select id="otaCode" disabled></select>
       <p class="note" id="otaSummary" aria-live="polite"></p>
-      <p class="note" id="patchNote">네이티브 변경이 없을 때 바뀐 웹 파일만 앱으로 자동 패치합니다.</p>
-      <details><summary>변경 파일 보기</summary>
-      <label for="filter">파일 찾기</label>
-      <input id="filter" placeholder="예: js/ui">
-      <div class="scroll"><table><thead><tr><th>파일</th><th>종류</th><th>크기</th></tr></thead><tbody id="changed"></tbody></table></div>
+      <p class="note" id="patchNote" data-i18n="patchDefaultNote">Patches only changed web assets when there are no native changes.</p>
+      <details><summary data-i18n="viewChangedFiles">View changed files</summary>
+      <label for="filter" data-i18n="filterLabel">Filter files</label>
+      <input id="filter" data-i18n-placeholder="filterPlaceholder" placeholder="e.g. js/ui">
+      <div class="scroll"><table><thead><tr><th data-i18n="thFile">File</th><th data-i18n="thKind">Type</th><th data-i18n="thSize">Size</th></tr></thead><tbody id="changed"></tbody></table></div>
       </details>
-      <details id="moreTargets"><summary>다른 버전도 함께 만들기</summary>
+      <details id="moreTargets"><summary data-i18n="moreTargetsSummary">Also build for other versions</summary>
         <div id="extraCodes" class="btn-row"></div>
-        <p class="note">기본 대상부터 차례로 생성하며 실패하면 멈춥니다. 이미 만든 패치는 유지됩니다.</p>
+        <p class="note" data-i18n="moreTargetsNote">Builds sequentially from the primary target and stops on failure. Already created patches are kept.</p>
       </details>
       <div class="btn-row">
-        <button id="btnPatch">📦 1) 패치 만들기</button>
+        <button id="btnPatch" data-i18n="btnPatchDefault">📦 1) Create Patch</button>
       </div>
     </div>
+
     <div class="panel" id="panelGit">
-      <h2><span>2. Git 올리기 (커밋 · 푸시)</span><span class="pill" id="badgeGit">-</span></h2>
-      <p class="note">누적된 변경을 <code>precheck</code> 검증 후 현재 브랜치로 커밋·푸시하고 히스토리에 기록합니다.</p>
+      <h2><span data-i18n="step2Title">2. Git Push (Commit &amp; Push)</span><span class="pill" id="badgeGit">-</span></h2>
+      <p class="note" data-i18n-html="step2Note">Runs optional <code>precheck</code>, commits &amp; pushes to the current branch, and records history.</p>
       <div class="area-chips" id="areaChips"></div>
-      <label for="commitMsg">커밋 메시지 (비우면 날짜·시각 자동 입력)</label>
-      <input id="commitMsg" placeholder="예: 로그인·광고 연동 및 버그 수정">
+      <label for="commitMsg" data-i18n="commitMsgLabel">Commit message (leave blank for timestamped message)</label>
+      <input id="commitMsg" data-i18n-placeholder="commitMsgPlaceholder" placeholder="e.g. fix login flow and UI updates">
       <div class="btn-row">
-        <button id="btnGitPush">⬆️ precheck + Git 올리기</button>
+        <button id="btnGitPush" data-i18n="btnGitPush">⬆️ precheck + Git Push</button>
       </div>
-      <details><summary>Git 변경 파일 보기</summary><div class="scroll"><table><thead><tr><th>상태</th><th>변경 파일 (작업 폴더)</th></tr></thead><tbody id="dirtyTable"></tbody></table></div></details>
+      <details><summary data-i18n="viewDirtyFiles">View uncommitted files</summary><div class="scroll"><table><thead><tr><th data-i18n="thStatus">Status</th><th data-i18n="thDirtyFile">Modified File (Working Tree)</th></tr></thead><tbody id="dirtyTable"></tbody></table></div></details>
     </div>
 
     <div class="panel" id="panelDeploy">
-      <h2><span>3. 서버 배포 (테스트 → 라이브)</span><span class="pill" id="badgeDeploy">-</span></h2>
-      <p class="note"><code>precheck</code> → Worker(설정 시) → Cloudflare Pages 배포 후 서버 포인터와 히스토리를 기록합니다. <b>테스트에서 확인한 후 라이브에 배포하세요.</b></p>
+      <h2><span data-i18n="step3Title">3. Server Deploy (Test → Live)</span><span class="pill" id="badgeDeploy">-</span></h2>
+      <p class="note" data-i18n-html="step3Note">Runs <code>precheck</code> → Worker (if configured) → Cloudflare Pages deploy and records pointers. <b>Verify on Test before deploying Live.</b></p>
       <div class="btn-row">
-        <button class="secondary" id="btnDeployTest">🧪 테스트 서버 배포</button>
-        <button class="success" id="btnDeployLive">🚀 라이브 서버 배포</button>
+        <button class="secondary" id="btnDeployTest" data-i18n="btnDeployTest">🧪 Deploy Test</button>
+        <button class="success" id="btnDeployLive" data-i18n="btnDeployLive">🚀 Deploy Live</button>
       </div>
       <div class="note" style="margin-top:10px" id="deployUrls"></div>
     </div>
 
     <div class="panel" id="panelPublish">
-      <h2>4. 라이브 파일 확인 및 발행</h2>
+      <h2 data-i18n="step4Title">4. Verify Live Files &amp; Publish</h2>
       <div id="pendingCodes" class="btn-row"></div>
-      <p class="note" id="pubNote">패치 생성 + 라이브 배포 완료 후 발행하세요.</p>
+      <p class="note" id="pubNote" data-i18n="pubDefaultNote">Create a patch and deploy Live before publishing.</p>
       <div class="btn-row">
-        <button class="secondary" id="btnVerifyPatch" disabled>라이브 OTA 파일 확인</button>
+        <button class="secondary" id="btnVerifyPatch" disabled data-i18n="btnVerifyPatch">Verify Live OTA Files</button>
         <span class="pill" id="verifyPatchStatus" role="status" hidden></span>
       </div>
       <div id="publishAuth"><div id="authFields">
-        <label for="adminKey">ADMIN_KEY (메모리에서만 1회 사용, 저장 안 함)</label>
+        <label for="adminKey" data-i18n="adminKeyLabel">ADMIN_KEY (memory-only, never saved)</label>
         <input id="adminKey" type="password" autocomplete="off">
       </div></div>
       <div class="btn-row">
-        <button class="success" id="btnPublish">📣 2) 최신 패치 발행</button>
-
+        <button class="success" id="btnPublish" data-i18n="btnPublishDefault">📣 2) Publish Latest Patch</button>
       </div>
     </div>
-
   </section>
+
   <section class="panel" id="logPanel">
     <h2>
-      <span>🖥️ 실행 로그 <span class="muted" id="jobInfo"></span></span>
-      <button id="btnCancel" class="danger" disabled>실행 중인 작업 취소</button>
+      <span>🖥️ <span data-i18n="logTitle">Execution Log</span> <span class="muted" id="jobInfo"></span></span>
+      <button id="btnCancel" class="danger" disabled data-i18n="btnCancel">Cancel Running Job</button>
     </h2>
     <pre id="log"></pre>
   </section>
+
   <section class="panels">
     <div class="panel" id="panelFull">
-      <h2><span>스토어용 풀빌드 · 테스트 APK</span><span class="pill" id="badgeFull">-</span></h2>
+      <h2><span data-i18n="fullTitle">Store Full Build · Test APK</span><span class="pill" id="badgeFull">-</span></h2>
       <p class="note" id="storeNote"></p>
-      <button class="secondary" id="recordStore" hidden>스토어 출시 완료 기록</button>
-      <p class="note"><b>네이티브 변경</b>이 있거나 Play Console <code>versionCode</code>를 올릴 때만 실행합니다. 결과는 설정된 출력 폴더에 날짜·시각·버전코드명으로 저장됩니다.</p>
+      <button class="secondary" id="recordStore" hidden data-i18n="recordStoreDefault">Record Store Release</button>
+      <p class="note" data-i18n-html="fullNote">Run only when there are <b>native changes</b> or when bumping Play Console <code>versionCode</code>. Artifacts are saved to the configured output directory.</p>
       <div class="row">
         <div><label for="fName">versionName</label><input id="fName" placeholder="1.0.6"></div>
         <div><label for="fCode">versionCode</label><input id="fCode" type="number" min="1"></div>
       </div>
       <div class="btn-row">
-        <button class="warning" id="btnFull">🏗️ 라이브 풀빌드 (APK + AAB)</button>
-        <button id="btnTestApk" class="secondary">🧪 테스트 서버용 APK 빌드</button>
+        <button class="warning" id="btnFull" data-i18n="btnFull">🏗️ Live Full Build (APK + AAB)</button>
+        <button id="btnTestApk" class="secondary" data-i18n="btnTestApk">🧪 Build Test Server APK</button>
       </div>
     </div>
-    <details class="panel"><summary id="emergency">긴급 조치</summary>
+
+    <details class="panel"><summary id="emergency">Emergency Actions</summary>
       <div id="stopHome">
-        <p class="note">중지하려면 4단계에 ADMIN_KEY를 입력하세요. 이미 받은 패치는 유지됩니다.</p>
-        <button class="danger" style="margin-top:8px" id="btnStop" disabled>🛑 패치 중지</button>
+        <p class="note" data-i18n="stopNote">Enter ADMIN_KEY in Step 4 to stop rollout. Devices that already downloaded the patch keep it.</p>
+        <button class="danger" style="margin-top:8px" id="btnStop" disabled data-i18n="btnStopDefault">🛑 Stop Patch</button>
       </div>
       <hr style="border:0;border-top:1px solid #1e293b;margin:14px 0">
-      <h2 style="font-size:14px">긴급 되돌리기 (OTA 롤백)</h2>
-      <label for="target">되돌릴 내용</label>
+      <h2 style="font-size:14px" data-i18n="rollbackTitle">Emergency Rollback (OTA)</h2>
+      <label for="target" data-i18n="rollbackTargetLabel">Rollback Target</label>
       <select id="target"></select>
       <div class="btn-row">
-        <button id="btnRollback" class="secondary">↩️ 되돌리기 패치 만들기</button>
+        <button id="btnRollback" class="secondary" data-i18n="btnRollbackDefault">↩️ Create Rollback Patch</button>
       </div>
     </details>
   </section>
-  <!-- 환경별 현재 위치 -->
+
+  <!-- Environment status cards -->
   <section class="cards">
     <div class="card">
-      <div class="label">Git 브랜치 · 작업</div>
+      <div class="label" data-i18n="cardGit">Git Branch · Tree</div>
       <div class="value" id="cGit">-</div>
       <div class="meta" id="cGitMeta">-</div>
     </div>
     <div class="card">
-      <div class="label">테스트 서버</div>
+      <div class="label" data-i18n="cardTest">Test Server</div>
       <div class="value" id="cTest">-</div>
       <div class="meta" id="cTestMeta">-</div>
     </div>
     <div class="card">
-      <div class="label">라이브 서버</div>
+      <div class="label" data-i18n="cardLive">Live Server</div>
       <div class="value" id="cLive">-</div>
       <div class="meta" id="cLiveMeta">-</div>
     </div>
     <div class="card">
-      <div class="label">풀빌드 · 네이티브</div>
+      <div class="label" data-i18n="cardFull">Full Build · Native</div>
       <div class="value" id="cFull">-</div>
       <div class="meta" id="cNative">-</div>
     </div>
     <div class="card">
-      <div class="label">OTA 웹 패치</div>
+      <div class="label" data-i18n="cardOta">OTA Web Patch</div>
       <div class="value" id="cPatch">-</div>
       <div class="meta" id="cPatchMeta">-</div>
     </div>
   </section>
 
-  <!-- OPS 시트 · 서버 동기화 점검 -->
+  <!-- OPS Sheet & Server Sync Check -->
   <section class="panel" id="opsPanel">
     <h2>
-      <span>📋 OPS 시트 · 서버 동기화 실시간 점검</span>
-      <button class="secondary" id="btnOpsCheck">🔍 지금 점검</button>
+      <span data-i18n="opsTitle">📋 OPS Sheet &amp; Server Sync Check</span>
+      <button class="secondary" id="btnOpsCheck" data-i18n="btnOpsCheck">🔍 Check Now</button>
     </h2>
-    <div id="opsSummary" class="note" aria-live="polite">점검 중...</div>
+    <div id="opsSummary" class="note" aria-live="polite" data-i18n="opsChecking">Checking...</div>
     <div class="ops-grid" id="opsGrid"></div>
   </section>
 
-  <!-- 풀빌드 · 패치 출력 저장 경로 -->
+  <!-- Build & Patch Output Directory -->
   <section class="panel" id="outputDirPanel">
     <h2>
-      <span>📁 풀빌드(APK·AAB) · 패치 파일 저장 폴더</span>
-      <span class="pill" id="outputDirStatus">기본: Build</span>
+      <span data-i18n="outputDirTitle">📁 Build (APK·AAB) &amp; Patch Output Directory</span>
+      <span class="pill" id="outputDirStatus">Default: Build</span>
     </h2>
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-      <input id="outputDirInput" style="flex:1; min-width:260px;" placeholder="예: Build 또는 D:\Releases">
-      <button class="secondary" id="btnSaveOutputDir">💾 경로 저장</button>
-      <button class="secondary" id="btnOpenOutputDir">📂 폴더 열기</button>
+      <input id="outputDirInput" style="flex:1; min-width:260px;" data-i18n-placeholder="outputDirPlaceholder" placeholder="e.g. Build or D:\Releases">
+      <button class="secondary" id="btnSaveOutputDir" data-i18n="btnSaveOutputDir">💾 Save Path</button>
+      <button class="secondary" id="btnOpenOutputDir" data-i18n="btnOpenOutputDir">📂 Open Folder</button>
     </div>
-    <div class="note" id="outputDirHint" style="margin-top:6px;">풀빌드 APK/AAB는 이 폴더에, OTA 패치 사본은 <code>&lt;폴더&gt;\patches\</code>에 저장됩니다.</div>
+    <div class="note" id="outputDirHint" style="margin-top:6px;" data-i18n-html="outputDirHintDefault">Full build APK/AAB files are saved here; OTA patch copies are saved under <code>&lt;dir&gt;/patches/</code>.</div>
   </section>
 
-  <!-- 5단계 순차 실행 파이프라인 -->
-
-
-  <!-- 작업 로그 -->
-
-
-  <!-- 통합 히스토리 & Git 커밋 타임라인 -->
+  <!-- Unified History & Git Commits -->
   <section class="panels">
     <div class="panel">
-      <h2>📜 파이프라인 실행 히스토리</h2>
-      <div class="table-box"><table><thead><tr><th>시각</th><th>단계</th><th>커밋</th><th>내용</th></tr></thead><tbody id="timeline"></tbody></table></div>
+      <h2 data-i18n="timelineTitle">📜 Pipeline Execution History</h2>
+      <div class="table-box"><table><thead><tr><th data-i18n="thTime">Time</th><th data-i18n="thStage">Stage</th><th data-i18n="thCommit">Commit</th><th data-i18n="thSummary">Summary</th></tr></thead><tbody id="timeline"></tbody></table></div>
       <div class="pager" id="pager-timeline"></div>
     </div>
     <div class="panel">
-      <h2>🌿 최근 Git 커밋 (브랜치)</h2>
-      <div class="table-box"><table><thead><tr><th>커밋</th><th>시각</th><th>메시지</th></tr></thead><tbody id="gitLog"></tbody></table></div>
+      <h2 data-i18n="gitLogTitle">🌿 Recent Git Commits</h2>
+      <div class="table-box"><table><thead><tr><th data-i18n="thCommit">Commit</th><th data-i18n="thTime">Time</th><th data-i18n="thMessage">Message</th></tr></thead><tbody id="gitLog"></tbody></table></div>
       <div class="pager" id="pager-gitLog"></div>
     </div>
   </section>
 
   <section class="panels">
     <div class="panel">
-      <h2>🏗️ 풀빌드 기록</h2>
-      <div class="table-box"><table><thead><tr><th>버전</th><th>versionCode</th><th>만든 때</th></tr></thead><tbody id="fulls"></tbody></table></div>
+      <h2 data-i18n="fullsTitle">🏗️ Full Build History</h2>
+      <div class="table-box"><table><thead><tr><th data-i18n="thVersion">Version</th><th>versionCode</th><th data-i18n="thBuiltAt">Built At</th></tr></thead><tbody id="fulls"></tbody></table></div>
       <div class="pager" id="pager-fulls"></div>
     </div>
     <div class="panel">
-      <h2 id="otaHistoryTitle">📦 OTA 패치 기록</h2>
-      <div class="table-box"><table><thead><tr><th>패치</th><th>파일</th><th>상태</th></tr></thead><tbody id="patches"></tbody></table></div>
+      <h2 id="otaHistoryTitle">📦 OTA Patch History</h2>
+      <div class="table-box"><table><thead><tr><th data-i18n="thPatch">Patch</th><th data-i18n="thFiles">Files</th><th data-i18n="thState">State</th></tr></thead><tbody id="patches"></tbody></table></div>
       <div class="pager" id="pager-patches"></div>
     </div>
   </section>
 </main>
 
 <script>
+const I18N = {
+  en: {
+    towerName: 'Release Control Tower',
+    sheetLink: 'Google Sheet ↗',
+    refreshBtn: '🔄 Refresh',
+    analyzing: 'Analyzing release status...',
+    step1Title: '1. Create OTA Patch',
+    otaTargetLabel: 'OTA Target · Unreleased versions are view/stop only',
+    patchDefaultNote: 'Patches only changed web assets when there are no native changes.',
+    viewChangedFiles: 'View changed files',
+    filterLabel: 'Filter files',
+    filterPlaceholder: 'e.g. js/ui',
+    thFile: 'File',
+    thKind: 'Type',
+    thSize: 'Size',
+    moreTargetsSummary: 'Also build for other versions',
+    moreTargetsNote: 'Builds sequentially from the primary target and stops on failure. Already created patches are kept.',
+    btnPatchDefault: '📦 1) Create Patch',
+    step2Title: '2. Git Push (Commit & Push)',
+    step2Note: 'Runs optional <code>precheck</code>, commits &amp; pushes to the current branch, and records history.',
+    commitMsgLabel: 'Commit message (leave blank for timestamped message)',
+    commitMsgPlaceholder: 'e.g. fix login flow and UI updates',
+    btnGitPush: '⬆️ precheck + Git Push',
+    viewDirtyFiles: 'View uncommitted files',
+    thStatus: 'Status',
+    thDirtyFile: 'Modified File (Working Tree)',
+    step3Title: '3. Server Deploy (Test → Live)',
+    step3Note: 'Runs <code>precheck</code> → Worker (if configured) → Cloudflare Pages deploy and records pointers. <b>Verify on Test before deploying Live.</b>',
+    btnDeployTest: '🧪 Deploy Test',
+    btnDeployLive: '🚀 Deploy Live',
+    step4Title: '4. Verify Live Files & Publish',
+    pubDefaultNote: 'Create a patch and deploy Live before publishing.',
+    btnVerifyPatch: 'Verify Live OTA Files',
+    adminKeyLabel: 'ADMIN_KEY (memory-only, never saved)',
+    btnPublishDefault: '📣 2) Publish Latest Patch',
+    logTitle: 'Execution Log',
+    btnCancel: 'Cancel Running Job',
+    fullTitle: 'Store Full Build · Test APK',
+    recordStoreDefault: 'Record Store Release',
+    fullNote: 'Run only when there are <b>native changes</b> or when bumping Play Console <code>versionCode</code>. Artifacts are saved to the configured output directory.',
+    btnFull: '🏗️ Live Full Build (APK + AAB)',
+    btnTestApk: '🧪 Build Test Server APK',
+    emergencyTitle: 'Emergency Actions · Stop & Rollback',
+    stopNote: 'Enter ADMIN_KEY in Step 4 to stop rollout. Devices that already downloaded the patch keep it.',
+    btnStopDefault: '🛑 Stop Patch',
+    rollbackTitle: 'Emergency Rollback (OTA)',
+    rollbackTargetLabel: 'Rollback Target',
+    btnRollbackDefault: '↩️ Create Rollback Patch',
+    cardGit: 'Git Branch · Tree',
+    cardTest: 'Test Server',
+    cardLive: 'Live Server',
+    cardFull: 'Full Build · Native',
+    cardOta: 'OTA Web Patch',
+    opsTitle: '📋 OPS Sheet & Server Sync Check',
+    btnOpsCheck: '🔍 Check Now',
+    opsChecking: 'Checking Google Sheets and Test/Live servers...',
+    outputDirTitle: '📁 Build (APK·AAB) & Patch Output Directory',
+    outputDirPlaceholder: 'e.g. Build or D:\\Releases',
+    btnSaveOutputDir: '💾 Save Path',
+    btnOpenOutputDir: '📂 Open Folder',
+    outputDirHintDefault: 'Full build APK/AAB files are saved here; OTA patch copies are saved under <code>&lt;dir&gt;/patches/</code>.',
+    timelineTitle: '📜 Pipeline Execution History',
+    thTime: 'Time',
+    thStage: 'Stage',
+    thCommit: 'Commit',
+    thSummary: 'Summary',
+    gitLogTitle: '🌿 Recent Git Commits',
+    thMessage: 'Message',
+    fullsTitle: '🏗️ Full Build History',
+    thVersion: 'Version',
+    thBuiltAt: 'Built At',
+    otaHistoryTitleDefault: '📦 OTA Patch History',
+    thPatch: 'Patch',
+    thFiles: 'Files',
+    thState: 'State',
+    prevPage: '◀ Prev',
+    nextPage: 'Next ▶',
+    totalCount: (n) => `${n} total`,
+    totalPaged: (n, p, tp) => `${n} total · Page ${p} / ${tp}`,
+    statusMap: { running: 'Running', ok: 'Done', fail: 'Failed', cancelled: 'Cancelled' },
+    eventMap: {
+      git_push: '⬆️ Git Push',
+      deploy_test: '🧪 Test Deploy',
+      deploy_live: '🚀 Live Deploy',
+      patch: '📦 OTA Patch',
+      publish: '📣 OTA Publish',
+      stop: '🛑 OTA Stop',
+      rollback: '↩️ Rollback Patch',
+      full: '🏗️ Full Build',
+      test_apk: '🧪 Test APK',
+    },
+    jobNames: {
+      patch: 'Create Patch', 'git-push': 'Git Push', 'deploy-test': 'Test Deploy', 'deploy-live': 'Live Deploy',
+      'verify-patch': 'Verify Live OTA Files', publish: 'Publish Patch', stop: 'Stop Rollout',
+      full: 'Full Build', rollback: 'Rollback Patch', 'test-apk': 'Test APK', 'record-store': 'Record Store Release'
+    },
+    verifyStatus: {
+      running: 'Verifying live files...',
+      ok: 'Live files match',
+      fail: 'Verification failed · check log',
+      cancelled: 'Verification cancelled',
+    },
+    kindMap: { '수정': 'Modified', '추가': 'Added', '삭제': 'Deleted' },
+    none: 'None',
+    noRecord: 'No record',
+    noDashDeploy: 'No dashboard deploy recorded',
+    noBaseline: 'No baseline',
+    noNativeChanges: 'No native changes',
+    nativeChangesCount: (n) => `⚠️ ${n} native change(s)`,
+    dirtySummary: (d, u) => `Uncommitted ${d} · Unpushed ${u}`,
+    commitsBehind: (n) => ` · ${n} commit(s) behind`,
+    upToDate: ' · Up to date',
+    storeConfirmed: 'Store Released',
+    storeUnconfirmed: 'Unreleased (view/stop)',
+    splitLine: (codes, candCode, conflictPatch) =>
+      `Store Released · ${codes || 'None'}` +
+      (candCode ? `   /   vc${candCode} · Unreleased, include changes in full build` : '') +
+      (conflictPatch ? `   /   Rebuild caution · vc${candCode} P${conflictPatch} was published. Active OTA blocks rebuild.` : ''),
+    candidateStopPlaceholder: 'ADMIN_KEY to stop',
+    candidateStopBtn: (t) => `Stop ${t}`,
+    storeNoteCand: (c) => `vc${c} · Only click below to enable OTA after it is live on the store.`,
+    storeNoteDefault: 'A full build alone does not change the active OTA target.',
+    recordStoreBtn: (c) => `Mark vc${c} as Store Released`,
+    otaLiveActive: (p) => `P${p} Live`,
+    otaStopped: 'Stopped',
+    otaNone: 'No published patch',
+    otaSummaryText: (c, live, next) => `vc${c} only · Recorded: ${live} · Next: P${next}`,
+    noFullBuild: 'No full build recorded.',
+    otaHistoryFor: (c) => `📦 vc${c} OTA Patch History`,
+    pendingChoice: (c, p, sel) => `vc${c} P${p} · ${sel ? 'Selected' : 'Select'}`,
+    btnRollbackFor: (c) => `Create vc${c} Rollback Patch`,
+    btnStopFor: (c, p) => `Stop vc${c} P${p}`,
+    btnPublishFor: (c, p) => `Publish vc${c} P${p}`,
+    patchReadyMeta: (n) => `Patchable (${n} files)`,
+    patchHoldMeta: 'Pending / Locked',
+    latestMeta: 'Up to date',
+    badgeGitDirty: (d, u) => `Dirty ${d} / Unpushed ${u}`,
+    badgeGitClean: 'Clean',
+    areaNative: (n) => `Native ${n}`,
+    areaWeb: (n) => `Web ${n}`,
+    areaServer: (n) => `Server ${n}`,
+    areaData: (n) => `Data ${n}`,
+    areaOther: (n) => `Other ${n}`,
+    areaNone: 'No pending changes',
+    noDirtyFiles: 'No uncommitted changes',
+    badgeDeployBehind: (n) => `Live ${n} behind`,
+    badgeDeployLatest: 'Live up to date',
+    badgeDeployNever: 'Not deployed',
+    deployUrls: (t, l) => `Test: ${t} · Live: ${l}`,
+    badgeOtaStale: (p) => `Changed after P${p}`,
+    badgeOtaReady: 'OTA Ready',
+    badgeOtaLocked: 'Locked (native change)',
+    badgeOtaPending: (p) => `P${p} pending publish`,
+    badgeOtaIdle: 'Idle',
+    patchNoteReady: (ch, bytes, prev, since) => `${ch} changed vs baseline (${bytes}) · ${since} content change(s) since ${prev}`,
+    noChangedWeb: 'No changed web files',
+    pubStale: (p, n) => `P${p} is missing ${n} recent web change(s). Create a new patch in Step 1 first.`,
+    pubPending: (p, v) => `Ready to publish: <b>P${p}</b> (${v}). After Live deploy, verify files and publish.`,
+    pubLatest: (p, st) => `Latest patch P${p} · ${st}`,
+    pubNone: 'No patch to publish.',
+    stateStopped: 'Stopped',
+    statePublished: 'Published',
+    stateUnpublished: 'Unpublished',
+    badgeFullPrep: (c) => `vc${c} Release Prep`,
+    badgeFullRec: 'Recommended',
+    badgeFullNone: 'No build needed',
+    baseOption: 'Base full build (same files as APK)',
+    btnPatchLocked: 'OTA locked before store release',
+    badgeUnconfirmed: 'Unreleased',
+    btnPublishLocked: 'Publish locked before store release',
+    pubStopTop: 'You can stop new downloads for this version from the banner above.',
+    pubStopEmerg: 'You can stop this rollout under Emergency Actions.',
+    pubStopNone: 'No active published rollout to stop.',
+    emptyTimeline: 'No pipeline runs recorded yet',
+    emptyGitLog: 'No commit history',
+    emptyChanged: 'No changed web files',
+    moreRows: (n) => `... and ${n} more`,
+    filesCount: (n) => `${n} files`,
+    rollbackTag: (t) => ` (rollback ${t})`,
+    jobBannerText: (name, st) => `${name} · ${st} — View Log ↓`,
+    jobInfoExit: (c) => ` (exit ${c})`,
+    outputDirHintSaved: (d) => `✅ Saved — Full build APK/AAB: <code>${d}</code> · OTA patches: <code>${d}/patches/</code>`,
+    outputDirHint: (d) => `Full build APK/AAB: <code>${d}</code> · OTA patch copies: <code>${d}/patches/</code>`,
+    btnPatchBuild: (labels) => `Create ${labels.join(' + ')}`,
+    opsAllOk: '✓ Sheets · Servers · Internal docs all healthy',
+    opsWarnTitle: (n) => `⚠️ Needs attention (${n})`,
+    opsFail: 'Check failed',
+    opsSheet: 'Sheet',
+    opsFetchErr: 'Fetch error',
+    opsAwaitingSync: 'Sync pending',
+    opsMatch: 'Matched',
+    opsMismatch: 'Mismatch',
+    opsRows: (s, l) => `Sheet ${s} rows / Local ${l} rows`,
+    opsTestSrv: 'Test /api/content',
+    opsLiveSrv: 'Live /api/content',
+    opsError: 'Error',
+    opsTranslations: (n) => `${n} translations`,
+    opsInternalDocs: 'Live Internal Doc Protection',
+    opsNoExposure: 'Not exposed',
+    opsDocsChecked: (n) => `${n} path(s) protected`,
+    opsCheckNeed: (n) => `${n} need check`,
+    confirmCancel: 'Cancel the currently running job?',
+    confirmGitPush: (b) => `Run precheck and commit & push to branch (${b})?`,
+    confirmDeployTest: 'Run precheck and deploy to Test server?',
+    confirmDeployLive: '⚠️ Deploy to LIVE production server?\n(precheck → Worker → Cloudflare Pages Live)',
+    confirmPatch: (more) => `${more}Create local OTA patch only? (Deploy & Publish are separate steps.)`,
+    confirmPublish: 'Publish the latest OTA patch to live devices? (Ensure Live deploy is complete.)',
+    confirmStop: 'Stop new downloads for the selected version? Existing devices keep their patch.',
+    confirmRecordStore: (c) => `Is vc${c} live on the store? Confirming unlocks OTA patching for this version locally.`,
+    confirmFull: (w, vn, vc, out) => `${w}Start Live APK + AAB full build for v${vn} (versionCode ${vc})?\nOutput: ${out}`,
+    confirmTestApk: (host, out) => `Build QA APK targeting Test server (${host})?\n(Live baseline/AAB will not be modified.)\nOutput: ${out}`,
+    confirmRollback: (t) => `Create a rollback patch to (${t})?`,
+    errEnterKey: 'Please enter ADMIN_KEY.',
+    errEnterOutputDir: 'Please enter an output directory path.',
+    errWaitTarget: 'Wait until the OTA target finishes loading.',
+    errAlreadyReleased: 'This versionCode is already released. Enter a new versionCode.',
+    errRequestFailed: (s) => `Request failed (${s})`,
+  },
+  ko: {
+    towerName: '릴리스 컨트롤 타워',
+    sheetLink: '구글 시트 ↗',
+    refreshBtn: '🔄 새로고침',
+    analyzing: '상태를 분석하는 중...',
+    step1Title: '1. OTA 패치 만들기',
+    otaTargetLabel: 'OTA 대상 · 미출시 버전은 조회와 중지만 가능',
+    patchDefaultNote: '네이티브 변경이 없을 때 바뀐 웹 파일만 앱으로 자동 패치합니다.',
+    viewChangedFiles: '변경 파일 보기',
+    filterLabel: '파일 찾기',
+    filterPlaceholder: '예: js/ui',
+    thFile: '파일',
+    thKind: '종류',
+    thSize: '크기',
+    moreTargetsSummary: '다른 버전도 함께 만들기',
+    moreTargetsNote: '기본 대상부터 차례로 생성하며 실패하면 멈춥니다. 이미 만든 패치는 유지됩니다.',
+    btnPatchDefault: '📦 1) 패치 만들기',
+    step2Title: '2. Git 올리기 (커밋 · 푸시)',
+    step2Note: '누적된 변경을 <code>precheck</code> 검증 후 현재 브랜치로 커밋·푸시하고 히스토리에 기록합니다.',
+    commitMsgLabel: '커밋 메시지 (비우면 날짜·시각 자동 입력)',
+    commitMsgPlaceholder: '예: 로그인·UI 개선 및 버그 수정',
+    btnGitPush: '⬆️ precheck + Git 올리기',
+    viewDirtyFiles: 'Git 변경 파일 보기',
+    thStatus: '상태',
+    thDirtyFile: '변경 파일 (작업 폴더)',
+    step3Title: '3. 서버 배포 (테스트 → 라이브)',
+    step3Note: '<code>precheck</code> → Worker(설정 시) → Cloudflare Pages 배포 후 서버 포인터와 히스토리를 기록합니다. <b>테스트에서 확인한 후 라이브에 배포하세요.</b>',
+    btnDeployTest: '🧪 테스트 서버 배포',
+    btnDeployLive: '🚀 라이브 서버 배포',
+    step4Title: '4. 라이브 파일 확인 및 발행',
+    pubDefaultNote: '패치 생성 + 라이브 배포 완료 후 발행하세요.',
+    btnVerifyPatch: '라이브 OTA 파일 확인',
+    adminKeyLabel: 'ADMIN_KEY (메모리에서만 1회 사용, 저장 안 함)',
+    btnPublishDefault: '📣 2) 최신 패치 발행',
+    logTitle: '실행 로그',
+    btnCancel: '실행 중인 작업 취소',
+    fullTitle: '스토어용 풀빌드 · 테스트 APK',
+    recordStoreDefault: '스토어 출시 완료 기록',
+    fullNote: '<b>네이티브 변경</b>이 있거나 Play Console <code>versionCode</code>를 올릴 때만 실행합니다. 결과는 설정된 출력 폴더에 날짜·시각·버전코드명으로 저장됩니다.',
+    btnFull: '🏗️ 라이브 풀빌드 (APK + AAB)',
+    btnTestApk: '🧪 테스트 서버용 APK 빌드',
+    emergencyTitle: '긴급 조치 · 중지 및 되돌리기',
+    stopNote: '중지하려면 4단계에 ADMIN_KEY를 입력하세요. 이미 받은 패치는 유지됩니다.',
+    btnStopDefault: '🛑 패치 중지',
+    rollbackTitle: '긴급 되돌리기 (OTA 롤백)',
+    rollbackTargetLabel: '되돌릴 내용',
+    btnRollbackDefault: '↩️ 되돌리기 패치 만들기',
+    cardGit: 'Git 브랜치 · 작업',
+    cardTest: '테스트 서버',
+    cardLive: '라이브 서버',
+    cardFull: '풀빌드 · 네이티브',
+    cardOta: 'OTA 웹 패치',
+    opsTitle: '📋 OPS 시트 · 서버 동기화 실시간 점검',
+    btnOpsCheck: '🔍 지금 점검',
+    opsChecking: '구글 시트 및 테스트·라이브 서버를 점검 중...',
+    outputDirTitle: '📁 풀빌드(APK·AAB) · 패치 파일 저장 폴더',
+    outputDirPlaceholder: '예: Build 또는 D:\\Releases',
+    btnSaveOutputDir: '💾 경로 저장',
+    btnOpenOutputDir: '📂 폴더 열기',
+    outputDirHintDefault: '풀빌드 APK/AAB는 이 폴더에, OTA 패치 사본은 <code>&lt;폴더&gt;/patches/</code>에 저장됩니다.',
+    timelineTitle: '📜 파이프라인 실행 히스토리',
+    thTime: '시각',
+    thStage: '단계',
+    thCommit: '커밋',
+    thSummary: '내용',
+    gitLogTitle: '🌿 최근 Git 커밋 (브랜치)',
+    thMessage: '메시지',
+    fullsTitle: '🏗️ 풀빌드 기록',
+    thVersion: '버전',
+    thBuiltAt: '만든 때',
+    otaHistoryTitleDefault: '📦 OTA 패치 기록',
+    thPatch: '패치',
+    thFiles: '파일',
+    thState: '상태',
+    prevPage: '◀ 이전',
+    nextPage: '다음 ▶',
+    totalCount: (n) => `총 ${n}건`,
+    totalPaged: (n, p, tp) => `총 ${n}건 · ${p} / ${tp} 페이지`,
+    statusMap: { running: '실행 중', ok: '완료', fail: '실패', cancelled: '취소됨' },
+    eventMap: {
+      git_push: '⬆️ Git 올리기',
+      deploy_test: '🧪 테스트 배포',
+      deploy_live: '🚀 라이브 배포',
+      patch: '📦 OTA 패치',
+      publish: '📣 OTA 발행',
+      stop: '🛑 OTA 중지',
+      rollback: '↩️ 롤백 패치',
+      full: '🏗️ 풀빌드',
+      test_apk: '🧪 테스트 APK',
+    },
+    jobNames: {
+      patch: '패치 생성', 'git-push': 'Git 올리기', 'deploy-test': '테스트 배포', 'deploy-live': '라이브 배포',
+      'verify-patch': '라이브 OTA 파일 확인', publish: '패치 발행', stop: '발행 중지',
+      full: '풀빌드', rollback: '되돌리기 패치', 'test-apk': '테스트 APK', 'record-store': '스토어 출시 기록'
+    },
+    verifyStatus: {
+      running: '라이브 파일 확인 중',
+      ok: '라이브 파일 일치',
+      fail: '확인 실패 · 작업 로그 참조',
+      cancelled: '파일 확인 취소',
+    },
+    kindMap: { '수정': '수정', '추가': '추가', '삭제': '삭제' },
+    none: '없음',
+    noRecord: '기록 없음',
+    noDashDeploy: '대시보드 배포 기록 없음',
+    noBaseline: '기준선 없음',
+    noNativeChanges: '네이티브 변경 없음',
+    nativeChangesCount: (n) => `⚠️ 네이티브 변경 ${n}건`,
+    dirtySummary: (d, u) => `미커밋 ${d}건 · 미푸시 ${u}건`,
+    commitsBehind: (n) => ` · ${n}커밋 뒤처짐`,
+    upToDate: ' · 최신',
+    storeConfirmed: '출시 확인',
+    storeUnconfirmed: '출시 미확인 (조회·중지)',
+    splitLine: (codes, candCode, conflictPatch) =>
+      `스토어 출시 확인 · ${codes || '없음'}` +
+      (candCode ? `   /   vc${candCode} · 출시 미확인, 수정 사항은 풀빌드에 포함` : '') +
+      (conflictPatch ? `   /   재빌드 주의 · vc${candCode} P${conflictPatch} 발행 기록 있음. 서버에서 활성 상태면 재빌드가 차단됩니다.` : ''),
+    candidateStopPlaceholder: '중지용 ADMIN_KEY',
+    candidateStopBtn: (t) => `${t} 중지`,
+    storeNoteCand: (c) => `vc${c} · 실제 스토어 출시 후에만 아래 버튼으로 OTA 대상을 추가하세요.`,
+    storeNoteDefault: '풀빌드만으로 OTA 대상이 바뀌지 않습니다.',
+    recordStoreBtn: (c) => `vc${c} 스토어 출시 완료 기록`,
+    otaLiveActive: (p) => `P${p} 발행 중`,
+    otaStopped: '중지됨',
+    otaNone: '발행 기록 없음',
+    otaSummaryText: (c, live, next) => `vc${c} 전용 · 기록상 ${live} · 다음 P${next}`,
+    noFullBuild: '풀빌드 기록이 없습니다.',
+    otaHistoryFor: (c) => `📦 vc${c} OTA 패치 기록`,
+    pendingChoice: (c, p, sel) => `vc${c} P${p} · ${sel ? '선택됨' : '선택'}`,
+    btnRollbackFor: (c) => `vc${c} 되돌리기 패치 만들기`,
+    btnStopFor: (c, p) => `vc${c} P${p} 중지`,
+    btnPublishFor: (c, p) => `vc${c} P${p} 발행`,
+    patchReadyMeta: (n) => `패치 가능 (${n}파일)`,
+    patchHoldMeta: '대기/제한',
+    latestMeta: '최신',
+    badgeGitDirty: (d, u) => `미커밋 ${d} / 미푸시 ${u}`,
+    badgeGitClean: '깨끗함',
+    areaNative: (n) => `네이티브 ${n}`,
+    areaWeb: (n) => `웹 ${n}`,
+    areaServer: (n) => `서버 ${n}`,
+    areaData: (n) => `데이터 ${n}`,
+    areaOther: (n) => `기타 ${n}`,
+    areaNone: '누적 변경 없음',
+    noDirtyFiles: '미커밋 변경 파일 없음',
+    badgeDeployBehind: (n) => `라이브 ${n}커밋 뒤처짐`,
+    badgeDeployLatest: '라이브 최신',
+    badgeDeployNever: '미배포',
+    deployUrls: (t, l) => `테스트: ${t} · 라이브: ${l}`,
+    badgeOtaStale: (p) => `P${p} 이후 변경 있음`,
+    badgeOtaReady: 'OTA 가능',
+    badgeOtaLocked: '네이티브 변경으로 잠금',
+    badgeOtaPending: (p) => `P${p} 발행 대기`,
+    badgeOtaIdle: '대기',
+    patchNoteReady: (ch, bytes, prev, since) => `풀빌드 대비 ${ch}개 (${bytes}) · ${prev} 이후 내용 변경 ${since}개 (버전 표기 제외)`,
+    noChangedWeb: '바뀐 웹 파일이 없습니다.',
+    pubStale: (p, n) => `P${p}에 최근 웹 변경 ${n}건이 없습니다. 1단계 패치 만들기를 먼저 실행하세요.`,
+    pubPending: (p, v) => `발행 대기: <b>P${p}</b> (${v}). 라이브 배포가 끝났다면 아래 버튼으로 파일을 확인하고 발행하세요.`,
+    pubLatest: (p, st) => `최신 패치 P${p} · ${st}`,
+    pubNone: '발행할 패치가 없습니다.',
+    stateStopped: '중지됨',
+    statePublished: '발행 완료',
+    stateUnpublished: '미발행',
+    badgeFullPrep: (c) => `vc${c} 출시 준비`,
+    badgeFullRec: '권장됨',
+    badgeFullNone: '빌드 불필요',
+    baseOption: '풀빌드 내용 (APK와 같은 파일)',
+    btnPatchLocked: '출시 전 OTA 생성 잠금',
+    badgeUnconfirmed: '출시 미확인',
+    btnPublishLocked: '출시 전 발행 잠금',
+    pubStopTop: '화면 상단에서 이 버전의 신규 다운로드를 중지할 수 있습니다.',
+    pubStopEmerg: '긴급 조치에서 중지할 수 있습니다.',
+    pubStopNone: '현재 중지할 발행 기록이 없습니다.',
+    emptyTimeline: '아직 대시보드 실행 기록이 없습니다',
+    emptyGitLog: '커밋 기록 없음',
+    emptyChanged: '바뀐 웹 파일이 없습니다',
+    moreRows: (n) => `... 외 ${n}개`,
+    filesCount: (n) => `${n}개`,
+    rollbackTag: (t) => ` (되돌리기 ${t})`,
+    jobBannerText: (name, st) => `${name} · ${st} — 실행 로그 보기 ↓`,
+    jobInfoExit: (c) => ` (종료 ${c})`,
+    outputDirHintSaved: (d) => `✅ 저장됨 — 풀빌드 APK·AAB: <code>${d}</code> · OTA 패치 사본: <code>${d}/patches/</code>`,
+    outputDirHint: (d) => `풀빌드 APK·AAB: <code>${d}</code> · OTA 패치 사본: <code>${d}/patches/</code>`,
+    btnPatchBuild: (labels) => `${labels.join(' + ')} 만들기`,
+    opsAllOk: '✓ 시트 · 서버 · 내부문서 모두 정상',
+    opsWarnTitle: (n) => `⚠️ 확인 필요 (${n}건)`,
+    opsFail: '점검 실패',
+    opsSheet: '시트',
+    opsFetchErr: '조회 실패',
+    opsAwaitingSync: '시트 반영 대기',
+    opsMatch: '일치',
+    opsMismatch: '불일치',
+    opsRows: (s, l) => `시트 ${s}행 / 로컬 ${l}행`,
+    opsTestSrv: '테스트 /api/content',
+    opsLiveSrv: '라이브 /api/content',
+    opsError: '오류',
+    opsTranslations: (n) => `번역 ${n}건`,
+    opsInternalDocs: '라이브 내부 문서 보호',
+    opsNoExposure: '노출 없음',
+    opsDocsChecked: (n) => `${n}개 경로에서 문서가 반환되지 않음`,
+    opsCheckNeed: (n) => `${n}건 확인 필요`,
+    confirmCancel: '실행 중인 작업을 취소할까요?',
+    confirmGitPush: (b) => `precheck 검증 후 현재 브랜치(${b})로 커밋 · 푸시할까요?`,
+    confirmDeployTest: 'precheck 검증 후 테스트 서버(test)에 배포할까요?',
+    confirmDeployLive: '⚠️ 정말 [라이브 프로덕션 서버]에 정식 배포할까요?\n(precheck → Worker → Pages 라이브 배포)',
+    confirmPatch: (more) => `${more}로컬 패치만 생성할까요? 배포와 발행은 별도입니다.`,
+    confirmPublish: '최신 OTA 패치를 라이브 앱에 발행할까요? (라이브 배포 완료 필수)',
+    confirmStop: '선택한 버전의 새 다운로드만 중지할까요? 이미 받은 패치는 유지됩니다.',
+    confirmRecordStore: (c) => `vc${c} 버전이 실제로 스토어에 출시됐나요? 확인하면 로컬 OTA 대상에 추가됩니다. 스토어 업로드나 OTA 발행은 실행되지 않습니다.`,
+    confirmFull: (w, vn, vc, out) => `${w}v${vn} (versionCode ${vc}) 라이브 APK + AAB 풀빌드를 시작할까요?\n저장 위치: ${out}`,
+    confirmTestApk: (host, out) => `테스트 서버(${host})에 연결되는 QA용 APK를 빌드할까요?\n(라이브 기준선/AAB는 변경되지 않습니다)\n저장 위치: ${out}`,
+    confirmRollback: (t) => `대상(${t})으로 되돌리기 패치를 만들까요?`,
+    errEnterKey: 'ADMIN_KEY를 입력하세요.',
+    errEnterOutputDir: '저장 폴더 경로를 입력하세요.',
+    errWaitTarget: 'OTA 대상 조회가 끝난 뒤 다시 실행하세요.',
+    errAlreadyReleased: '이미 출시한 버전코드입니다. 새 버전코드를 입력하세요.',
+    errRequestFailed: (s) => `요청 실패 (${s})`,
+  },
+  ja: {
+    towerName: 'リリースコントロールタワー',
+    sheetLink: 'Google スプレッドシート ↗',
+    refreshBtn: '🔄 更新',
+    analyzing: 'リリース状態を分析中...',
+    step1Title: '1. OTAパッチ作成',
+    otaTargetLabel: 'OTA対象 · 未リリース版は閲覧・停止のみ可能',
+    patchDefaultNote: 'ネイティブ変更がない場合、変更されたWebファイルのみを自動パッチします。',
+    viewChangedFiles: '変更ファイルを表示',
+    filterLabel: 'ファイル検索',
+    filterPlaceholder: '例: js/ui',
+    thFile: 'ファイル',
+    thKind: '種別',
+    thSize: 'サイズ',
+    moreTargetsSummary: '他のバージョンも同時に作成',
+    moreTargetsNote: 'メイン対象から順に作成し、失敗時は停止します。作成済みのパッチは保持されます。',
+    btnPatchDefault: '📦 1) パッチ作成',
+    step2Title: '2. Gitプッシュ (コミット・プッシュ)',
+    step2Note: '<code>precheck</code> 検証後、現在のブランチへコミット・プッシュして履歴を記録します。',
+    commitMsgLabel: 'コミットメッセージ (空欄の場合は日時を自動入力)',
+    commitMsgPlaceholder: '例: ログイン・UI改善とバグ修正',
+    btnGitPush: '⬆️ precheck + Gitプッシュ',
+    viewDirtyFiles: '未コミットファイルを表示',
+    thStatus: '状態',
+    thDirtyFile: '変更ファイル (作業ツリー)',
+    step3Title: '3. サーバーデプロイ (テスト → 本番)',
+    step3Note: '<code>precheck</code> → Worker(設定時) → Cloudflare Pages へデプロイします。<b>テスト環境で確認後に本番へデプロイしてください。</b>',
+    btnDeployTest: '🧪 テスト環境デプロイ',
+    btnDeployLive: '🚀 本番環境デプロイ',
+    step4Title: '4. 本番ファイル検証・公開',
+    pubDefaultNote: 'パッチ作成と本番デプロイ完了後に公開してください。',
+    btnVerifyPatch: '本番OTAファイルを検証',
+    adminKeyLabel: 'ADMIN_KEY (メモリのみで使用・保存しません)',
+    btnPublishDefault: '📣 2) 最新パッチを公開',
+    logTitle: '実行ログ',
+    btnCancel: '実行中のジョブを中止',
+    fullTitle: 'ストア用フルビルド · テストAPK',
+    recordStoreDefault: 'ストア公開済みを記録',
+    fullNote: '<b>ネイティブ変更</b>がある場合や Play Console の <code>versionCode</code> を上げる時のみ実行してください。',
+    btnFull: '🏗️ 本番フルビルド (APK + AAB)',
+    btnTestApk: '🧪 テスト環境用APKビルド',
+    emergencyTitle: '緊急操作 · 停止・ロールバック',
+    stopNote: '配信を停止するにはステップ4で ADMIN_KEY を入力してください。既に取得済みの端末には維持されます。',
+    btnStopDefault: '🛑 パッチ停止',
+    rollbackTitle: '緊急ロールバック (OTA)',
+    rollbackTargetLabel: 'ロールバック先',
+    btnRollbackDefault: '↩️ ロールバックパッチ作成',
+    cardGit: 'Gitブランチ · 作業ツリー',
+    cardTest: 'テストサーバー',
+    cardLive: '本番サーバー',
+    cardFull: 'フルビルド · ネイティブ',
+    cardOta: 'OTA Webパッチ',
+    opsTitle: '📋 OPSシート・サーバー同期チェック',
+    btnOpsCheck: '🔍 今すぐチェック',
+    opsChecking: 'Googleシートおよびテスト・本番サーバーを確認中...',
+    outputDirTitle: '📁 ビルド (APK·AAB)・パッチ出力フォルダ',
+    outputDirPlaceholder: '例: Build または D:\\Releases',
+    btnSaveOutputDir: '💾 パスを保存',
+    btnOpenOutputDir: '📂 フォルダを開く',
+    outputDirHintDefault: 'フルビルド APK/AAB はこのフォルダに、OTAパッチ控えは <code>&lt;フォルダ&gt;/patches/</code> に保存されます。',
+    timelineTitle: '📜 パイプライン実行履歴',
+    thTime: '日時',
+    thStage: 'ステップ',
+    thCommit: 'コミット',
+    thSummary: '内容',
+    gitLogTitle: '🌿 最近のGitコミット',
+    thMessage: 'メッセージ',
+    fullsTitle: '🏗️ フルビルド履歴',
+    thVersion: 'バージョン',
+    thBuiltAt: 'ビルド日時',
+    otaHistoryTitleDefault: '📦 OTAパッチ履歴',
+    thPatch: 'パッチ',
+    thFiles: 'ファイル',
+    thState: '状態',
+    prevPage: '◀ 前へ',
+    nextPage: '次へ ▶',
+    totalCount: (n) => `全 ${n} 件`,
+    totalPaged: (n, p, tp) => `全 ${n} 件 · ${p} / ${tp} ページ`,
+    statusMap: { running: '実行中', ok: '完了', fail: '失敗', cancelled: '中止' },
+    eventMap: {
+      git_push: '⬆️ Gitプッシュ',
+      deploy_test: '🧪 テストデプロイ',
+      deploy_live: '🚀 本番デプロイ',
+      patch: '📦 OTAパッチ',
+      publish: '📣 OTA公開',
+      stop: '🛑 OTA停止',
+      rollback: '↩️ ロールバック',
+      full: '🏗️ フルビルド',
+      test_apk: '🧪 テストAPK',
+    },
+    jobNames: {
+      patch: 'パッチ作成', 'git-push': 'Gitプッシュ', 'deploy-test': 'テストデプロイ', 'deploy-live': '本番デプロイ',
+      'verify-patch': '本番OTAファイル検証', publish: 'パッチ公開', stop: '配信停止',
+      full: 'フルビルド', rollback: 'ロールバックパッチ', 'test-apk': 'テストAPK', 'record-store': 'ストア公開記録'
+    },
+    verifyStatus: {
+      running: '本番ファイル検証中...',
+      ok: '本番ファイル一致',
+      fail: '検証失敗 · ログを確認',
+      cancelled: '検証を中止しました',
+    },
+    kindMap: { '수정': '変更', '추가': '追加', '삭제': '削除' },
+    none: 'なし',
+    noRecord: '記録なし',
+    noDashDeploy: 'デプロイ記録なし',
+    noBaseline: 'ベースラインなし',
+    noNativeChanges: 'ネイティブ変更なし',
+    nativeChangesCount: (n) => `⚠️ ネイティブ変更 ${n} 件`,
+    dirtySummary: (d, u) => `未コミット ${d} 件 · 未プッシュ ${u} 件`,
+    commitsBehind: (n) => ` · ${n} コミット遅れ`,
+    upToDate: ' · 最新',
+    storeConfirmed: 'ストア公開済',
+    storeUnconfirmed: '未公開 (閲覧・停止)',
+    splitLine: (codes, candCode, conflictPatch) =>
+      `ストア公開確認済 · ${codes || 'なし'}` +
+      (candCode ? `   /   vc${candCode} · 未公開のため変更はフルビルドに含めてください` : '') +
+      (conflictPatch ? `   /   再ビルド注意 · vc${candCode} P${conflictPatch} が公開済みです。有効なOTAがある場合、再ビルドはブロックされます。` : ''),
+    candidateStopPlaceholder: '停止用 ADMIN_KEY',
+    candidateStopBtn: (t) => `${t} を停止`,
+    storeNoteCand: (c) => `vc${c} · 実際にストア公開された後のみ下のボタンでOTA対象に追加してください。`,
+    storeNoteDefault: 'フルビルドだけではOTA対象は切り替わりません。',
+    recordStoreBtn: (c) => `vc${c} のストア公開完了を記録`,
+    otaLiveActive: (p) => `P${p} 配信中`,
+    otaStopped: '停止済み',
+    otaNone: '公開記録なし',
+    otaSummaryText: (c, live, next) => `vc${c} 専用 · 記録: ${live} · 次回 P${next}`,
+    noFullBuild: 'フルビルド記録がありません。',
+    otaHistoryFor: (c) => `📦 vc${c} OTAパッチ履歴`,
+    pendingChoice: (c, p, sel) => `vc${c} P${p} · ${sel ? '選択中' : '選択'}`,
+    btnRollbackFor: (c) => `vc${c} ロールバックパッチ作成`,
+    btnStopFor: (c, p) => `vc${c} P${p} を停止`,
+    btnPublishFor: (c, p) => `vc${c} P${p} を公開`,
+    patchReadyMeta: (n) => `パッチ可能 (${n}ファイル)`,
+    patchHoldMeta: '待機 / 制限',
+    latestMeta: '最新',
+    badgeGitDirty: (d, u) => `未コミット ${d} / 未プッシュ ${u}`,
+    badgeGitClean: 'クリーン',
+    areaNative: (n) => `ネイティブ ${n}`,
+    areaWeb: (n) => `Web ${n}`,
+    areaServer: (n) => `サーバー ${n}`,
+    areaData: (n) => `データ ${n}`,
+    areaOther: (n) => `その他 ${n}`,
+    areaNone: '変更なし',
+    noDirtyFiles: '未コミットの変更はありません',
+    badgeDeployBehind: (n) => `本番 ${n} コミット遅れ`,
+    badgeDeployLatest: '本番最新',
+    badgeDeployNever: '未デプロイ',
+    deployUrls: (t, l) => `テスト: ${t} · 本番: ${l}`,
+    badgeOtaStale: (p) => `P${p} 以降に変更あり`,
+    badgeOtaReady: 'OTA可能',
+    badgeOtaLocked: 'ネイティブ変更でロック中',
+    badgeOtaPending: (p) => `P${p} 公開待ち`,
+    badgeOtaIdle: '待機',
+    patchNoteReady: (ch, bytes, prev, since) => `ベースライン比 ${ch} 件 (${bytes}) · ${prev} 以降の内容変更 ${since} 件`,
+    noChangedWeb: '変更されたWebファイルはありません。',
+    pubStale: (p, n) => `P${p} には最新のWeb変更 ${n} 件が含まれていません。ステップ1で新しいパッチを作成してください。`,
+    pubPending: (p, v) => `公開待ち: <b>P${p}</b> (${v})。本番デプロイ完了後、検証して公開してください。`,
+    pubLatest: (p, st) => `最新パッチ P${p} · ${st}`,
+    pubNone: '公開するパッチがありません。',
+    stateStopped: '停止済み',
+    statePublished: '公開済み',
+    stateUnpublished: '未公開',
+    badgeFullPrep: (c) => `vc${c} リリース準備`,
+    badgeFullRec: '推奨',
+    badgeFullNone: 'ビルド不要',
+    baseOption: 'ベースフルビルド (APKと同一内容)',
+    btnPatchLocked: 'ストア公開前はOTA作成ロック',
+    badgeUnconfirmed: '未公開',
+    btnPublishLocked: 'ストア公開前は公開ロック',
+    pubStopTop: '画面上部のバナーからこのバージョンの新規ダウンロードを停止できます。',
+    pubStopEmerg: '緊急操作セクションから停止できます。',
+    pubStopNone: '現在停止できる公開記録はありません。',
+    emptyTimeline: '実行履歴はまだありません',
+    emptyGitLog: 'コミット履歴なし',
+    emptyChanged: '変更されたWebファイルはありません',
+    moreRows: (n) => `... 他 ${n} 件`,
+    filesCount: (n) => `${n} ファイル`,
+    rollbackTag: (t) => ` (ロールバック ${t})`,
+    jobBannerText: (name, st) => `${name} · ${st} — 実行ログを見る ↓`,
+    jobInfoExit: (c) => ` (終了コード ${c})`,
+    outputDirHintSaved: (d) => `✅ 保存完了 — APK/AAB: <code>${d}</code> · OTAパッチ: <code>${d}/patches/</code>`,
+    outputDirHint: (d) => `フルビルド APK/AAB: <code>${d}</code> · OTAパッチ控え: <code>${d}/patches/</code>`,
+    btnPatchBuild: (labels) => `${labels.join(' + ')} を作成`,
+    opsAllOk: '✓ シート · サーバー · 内部ドキュメント すべて正常',
+    opsWarnTitle: (n) => `⚠️ 要確認 (${n} 件)`,
+    opsFail: 'チェック失敗',
+    opsSheet: 'シート',
+    opsFetchErr: '取得失敗',
+    opsAwaitingSync: '同期待ち',
+    opsMatch: '一致',
+    opsMismatch: '不一致',
+    opsRows: (s, l) => `シート ${s} 行 / ローカル ${l} 行`,
+    opsTestSrv: 'テスト /api/content',
+    opsLiveSrv: '本番 /api/content',
+    opsError: 'エラー',
+    opsTranslations: (n) => `翻訳 ${n} 件`,
+    opsInternalDocs: '本番内部ドキュメント保護',
+    opsNoExposure: '露出なし',
+    opsDocsChecked: (n) => `${n} 件のパスが保護されています`,
+    opsCheckNeed: (n) => `${n} 件要確認`,
+    confirmCancel: '実行中のジョブを中止しますか？',
+    confirmGitPush: (b) => `precheck 実行後、ブランチ (${b}) へコミット・プッシュしますか？`,
+    confirmDeployTest: 'precheck 実行後、テストサーバーへデプロイしますか？',
+    confirmDeployLive: '⚠️ 本番サーバーへデプロイしますか？\n(precheck → Worker → Cloudflare Pages 本番)',
+    confirmPatch: (more) => `${more}ローカルOTAパッチのみを作成しますか？ (デプロイと公開は別ステップです)`,
+    confirmPublish: '最新のOTAパッチを本番端末へ公開しますか？ (本番デプロイ完了が前提です)',
+    confirmStop: '選択したバージョンの新規ダウンロードを停止しますか？ 既に取得済みの端末は維持されます。',
+    confirmRecordStore: (c) => `vc${c} は実際にストア公開されましたか？ 確認するとローカルOTA対象に追加されます。`,
+    confirmFull: (w, vn, vc, out) => `${w}v${vn} (versionCode ${vc}) の本番 APK + AAB フルビルドを開始しますか？\n出力先: ${out}`,
+    confirmTestApk: (host, out) => `テストサーバー (${host}) 接続用のQA APKをビルドしますか？\n(本番ベースライン・AABは変更されません)\n出力先: ${out}`,
+    confirmRollback: (t) => `対象 (${t}) へのロールバックパッチを作成しますか？`,
+    errEnterKey: 'ADMIN_KEY を入力してください。',
+    errEnterOutputDir: '出力フォルダのパスを入力してください。',
+    errWaitTarget: 'OTA対象の読み込みが完了してから再実行してください。',
+    errAlreadyReleased: '既に公開済みの versionCode です。新しい versionCode を入力してください。',
+    errRequestFailed: (s) => `リクエスト失敗 (${s})`,
+  },
+  'zh-CN': {
+    towerName: '发布控制塔',
+    sheetLink: 'Google 表格 ↗',
+    refreshBtn: '🔄 刷新',
+    analyzing: '正在分析发布状态...',
+    step1Title: '1. 创建 OTA 补丁',
+    otaTargetLabel: 'OTA 目标 · 未上架版本仅支持查看与停止',
+    patchDefaultNote: '无原生变更时，仅对变更的 Web 文件生成增量热更新补丁。',
+    viewChangedFiles: '查看变更文件',
+    filterLabel: '筛选文件',
+    filterPlaceholder: '例: js/ui',
+    thFile: '文件',
+    thKind: '类型',
+    thSize: '大小',
+    moreTargetsSummary: '同时为其他版本创建',
+    moreTargetsNote: '从主目标依次创建，失败时中止。已创建的补丁会保留。',
+    btnPatchDefault: '📦 1) 创建补丁',
+    step2Title: '2. Git 推送 (提交 · 推送)',
+    step2Note: '执行 <code>precheck</code> 检查后提交并推送到当前分支，同时记录流水线历史。',
+    commitMsgLabel: '提交信息 (留空则自动填充日期时间)',
+    commitMsgPlaceholder: '例: 修复登录问题并优化界面',
+    btnGitPush: '⬆️ precheck + Git 推送',
+    viewDirtyFiles: '查看未提交文件',
+    thStatus: '状态',
+    thDirtyFile: '变更文件 (工作区)',
+    step3Title: '3. 服务器部署 (测试 → 生产)',
+    step3Note: '依次执行 <code>precheck</code> → Worker(如已配置) → Cloudflare Pages 部署。<b>请先在测试环境验证后再部署生产环境。</b>',
+    btnDeployTest: '🧪 部署测试服',
+    btnDeployLive: '🚀 部署生产服',
+    step4Title: '4. 校验线上文件并发布',
+    pubDefaultNote: '请先创建补丁并完成生产服部署后再发布。',
+    btnVerifyPatch: '校验线上 OTA 文件',
+    adminKeyLabel: 'ADMIN_KEY (仅内存单次使用，不落盘)',
+    btnPublishDefault: '📣 2) 发布最新补丁',
+    logTitle: '执行日志',
+    btnCancel: '取消运行中的任务',
+    fullTitle: '商店整包构建 · 测试 APK',
+    recordStoreDefault: '记录商店已上架',
+    fullNote: '仅在存在<b>原生变更</b>或需要提升 Play Console <code>versionCode</code> 时运行。产物保存在配置的输出目录中。',
+    btnFull: '🏗️ 生产整包构建 (APK + AAB)',
+    btnTestApk: '🧪 构建测试服 APK',
+    emergencyTitle: '紧急操作 · 停止与回滚',
+    stopNote: '停止下发需在步骤 4 输入 ADMIN_KEY。已下载补丁的设备不受影响。',
+    btnStopDefault: '🛑 停止补丁',
+    rollbackTitle: '紧急回滚 (OTA)',
+    rollbackTargetLabel: '回滚目标',
+    btnRollbackDefault: '↩️ 创建回滚补丁',
+    cardGit: 'Git 分支 · 工作区',
+    cardTest: '测试服务器',
+    cardLive: '生产服务器',
+    cardFull: '整包构建 · 原生',
+    cardOta: 'OTA Web 补丁',
+    opsTitle: '📋 OPS 表格与服务器同步检查',
+    btnOpsCheck: '🔍 立即检查',
+    opsChecking: '正在检查 Google 表格及测试/生产服务器...',
+    outputDirTitle: '📁 构建产物 (APK·AAB) 与补丁输出目录',
+    outputDirPlaceholder: '例: Build 或 D:\\Releases',
+    btnSaveOutputDir: '💾 保存路径',
+    btnOpenOutputDir: '📂 打开目录',
+    outputDirHintDefault: '整包 APK/AAB 保存在此目录，OTA 补丁副本保存在 <code>&lt;目录&gt;/patches/</code>。',
+    timelineTitle: '📜 流水线执行历史',
+    thTime: '时间',
+    thStage: '阶段',
+    thCommit: '提交',
+    thSummary: '摘要',
+    gitLogTitle: '🌿 最近 Git 提交',
+    thMessage: '提交信息',
+    fullsTitle: '🏗️ 整包构建记录',
+    thVersion: '版本',
+    thBuiltAt: '构建时间',
+    otaHistoryTitleDefault: '📦 OTA 补丁记录',
+    thPatch: '补丁',
+    thFiles: '文件',
+    thState: '状态',
+    prevPage: '◀ 上一页',
+    nextPage: '下一页 ▶',
+    totalCount: (n) => `共 ${n} 条`,
+    totalPaged: (n, p, tp) => `共 ${n} 条 · 第 ${p} / ${tp} 页`,
+    statusMap: { running: '运行中', ok: '完成', fail: '失败', cancelled: '已取消' },
+    eventMap: {
+      git_push: '⬆️ Git 推送',
+      deploy_test: '🧪 测试部署',
+      deploy_live: '🚀 生产部署',
+      patch: '📦 OTA 补丁',
+      publish: '📣 OTA 发布',
+      stop: '🛑 OTA 停止',
+      rollback: '↩️ 回滚补丁',
+      full: '🏗️ 整包构建',
+      test_apk: '🧪 测试 APK',
+    },
+    jobNames: {
+      patch: '创建补丁', 'git-push': 'Git 推送', 'deploy-test': '测试部署', 'deploy-live': '生产部署',
+      'verify-patch': '校验线上 OTA 文件', publish: '发布补丁', stop: '停止下发',
+      full: '整包构建', rollback: '回滚补丁', 'test-apk': '测试 APK', 'record-store': '记录商店上架'
+    },
+    verifyStatus: {
+      running: '正在校验线上文件...',
+      ok: '线上文件一致',
+      fail: '校验失败 · 请查看日志',
+      cancelled: '已取消校验',
+    },
+    kindMap: { '수정': '修改', '추가': '新增', '삭제': '删除' },
+    none: '无',
+    noRecord: '无记录',
+    noDashDeploy: '暂无面板部署记录',
+    noBaseline: '无基线',
+    noNativeChanges: '无原生变更',
+    nativeChangesCount: (n) => `⚠️ 原生变更 ${n} 项`,
+    dirtySummary: (d, u) => `未提交 ${d} · 未推送 ${u}`,
+    commitsBehind: (n) => ` · 落后 ${n} 个提交`,
+    upToDate: ' · 最新',
+    storeConfirmed: '已上架',
+    storeUnconfirmed: '未上架 (仅查看/停止)',
+    splitLine: (codes, candCode, conflictPatch) =>
+      `已确认上架 · ${codes || '无'}` +
+      (candCode ? `   /   vc${candCode} · 未上架，修改请包含在整包构建中` : '') +
+      (conflictPatch ? `   /   重构建注意 · vc${candCode} P${conflictPatch} 已有发布记录，若线上仍在生效将阻止重构建。` : ''),
+    candidateStopPlaceholder: '停止用 ADMIN_KEY',
+    candidateStopBtn: (t) => `停止 ${t}`,
+    storeNoteCand: (c) => `vc${c} · 仅在商店正式上架后点击下方按钮解锁 OTA 目标。`,
+    storeNoteDefault: '仅执行整包构建不会切换当前 OTA 目标。',
+    recordStoreBtn: (c) => `标记 vc${c} 已在商店上架`,
+    otaLiveActive: (p) => `P${p} 生效中`,
+    otaStopped: '已停止',
+    otaNone: '无发布记录',
+    otaSummaryText: (c, live, next) => `仅限 vc${c} · 记录状态: ${live} · 下一个 P${next}`,
+    noFullBuild: '暂无整包构建记录。',
+    otaHistoryFor: (c) => `📦 vc${c} OTA 补丁记录`,
+    pendingChoice: (c, p, sel) => `vc${c} P${p} · ${sel ? '已选择' : '选择'}`,
+    btnRollbackFor: (c) => `创建 vc${c} 回滚补丁`,
+    btnStopFor: (c, p) => `停止 vc${c} P${p}`,
+    btnPublishFor: (c, p) => `发布 vc${c} P${p}`,
+    patchReadyMeta: (n) => `可生成补丁 (${n} 个文件)`,
+    patchHoldMeta: '等待 / 受限',
+    latestMeta: '最新',
+    badgeGitDirty: (d, u) => `未提交 ${d} / 未推送 ${u}`,
+    badgeGitClean: '干净',
+    areaNative: (n) => `原生 ${n}`,
+    areaWeb: (n) => `Web ${n}`,
+    areaServer: (n) => `服务端 ${n}`,
+    areaData: (n) => `数据 ${n}`,
+    areaOther: (n) => `其他 ${n}`,
+    areaNone: '无待发布变更',
+    noDirtyFiles: '无未提交的变更文件',
+    badgeDeployBehind: (n) => `生产落后 ${n} 提交`,
+    badgeDeployLatest: '生产最新',
+    badgeDeployNever: '未部署',
+    deployUrls: (t, l) => `测试: ${t} · 生产: ${l}`,
+    badgeOtaStale: (p) => `P${p} 之后有变更`,
+    badgeOtaReady: '可 OTA',
+    badgeOtaLocked: '原生变更已锁定',
+    badgeOtaPending: (p) => `P${p} 待发布`,
+    badgeOtaIdle: '空闲',
+    patchNoteReady: (ch, bytes, prev, since) => `较基线变更 ${ch} 个 (${bytes}) · 较 ${prev} 内容变更 ${since} 个`,
+    noChangedWeb: '没有变更的 Web 文件。',
+    pubStale: (p, n) => `P${p} 缺少最近 ${n} 项 Web 变更，请先在步骤 1 重新创建补丁。`,
+    pubPending: (p, v) => `待发布: <b>P${p}</b> (${v})。完成生产部署后请先校验文件再发布。`,
+    pubLatest: (p, st) => `最新补丁 P${p} · ${st}`,
+    pubNone: '没有可发布的补丁。',
+    stateStopped: '已停止',
+    statePublished: '已发布',
+    stateUnpublished: '未发布',
+    badgeFullPrep: (c) => `vc${c} 上架准备`,
+    badgeFullRec: '建议构建',
+    badgeFullNone: '无需构建',
+    baseOption: '基础整包内容 (与 APK 相同)',
+    btnPatchLocked: '上架前锁定 OTA 创建',
+    badgeUnconfirmed: '未上架',
+    btnPublishLocked: '上架前锁定发布',
+    pubStopTop: '可通过页面顶部横幅停止该版本的新下载。',
+    pubStopEmerg: '可在下方紧急操作中停止发布。',
+    pubStopNone: '当前没有可停止的发布记录。',
+    emptyTimeline: '暂无流水线执行记录',
+    emptyGitLog: '暂无提交记录',
+    emptyChanged: '没有变更的 Web 文件',
+    moreRows: (n) => `... 其余 ${n} 项`,
+    filesCount: (n) => `${n} 个文件`,
+    rollbackTag: (t) => ` (回滚至 ${t})`,
+    jobBannerText: (name, st) => `${name} · ${st} — 查看执行日志 ↓`,
+    jobInfoExit: (c) => ` (退出码 ${c})`,
+    outputDirHintSaved: (d) => `✅ 已保存 — 整包 APK/AAB: <code>${d}</code> · OTA 补丁: <code>${d}/patches/</code>`,
+    outputDirHint: (d) => `整包 APK/AAB: <code>${d}</code> · OTA 补丁副本: <code>${d}/patches/</code>`,
+    btnPatchBuild: (labels) => `创建 ${labels.join(' + ')}`,
+    opsAllOk: '✓ 表格 · 服务器 · 内部文档 均正常',
+    opsWarnTitle: (n) => `⚠️ 需要确认 (${n} 项)`,
+    opsFail: '检查失败',
+    opsSheet: '表格',
+    opsFetchErr: '读取失败',
+    opsAwaitingSync: '等待同步',
+    opsMatch: '一致',
+    opsMismatch: '不一致',
+    opsRows: (s, l) => `表格 ${s} 行 / 本地 ${l} 行`,
+    opsTestSrv: '测试 /api/content',
+    opsLiveSrv: '生产 /api/content',
+    opsError: '错误',
+    opsTranslations: (n) => `翻译 ${n} 条`,
+    opsInternalDocs: '生产内部文档保护',
+    opsNoExposure: '未暴露',
+    opsDocsChecked: (n) => `已验证 ${n} 条路径受保护`,
+    opsCheckNeed: (n) => `${n} 项需检查`,
+    confirmCancel: '确定要取消当前运行中的任务吗？',
+    confirmGitPush: (b) => `执行 precheck 后提交并推送到分支 (${b})？`,
+    confirmDeployTest: '执行 precheck 后部署到测试服务器？',
+    confirmDeployLive: '⚠️ 确定要部署到【生产服务器】吗？\n(precheck → Worker → Cloudflare Pages 生产环境)',
+    confirmPatch: (more) => `${more}仅在本地创建 OTA 补丁？(部署和发布为独立步骤)`,
+    confirmPublish: '确定要将最新 OTA 补丁发布到线上设备吗？(请确保已完成生产部署)',
+    confirmStop: '停止所选版本的新下载？已下载补丁的设备保持不变。',
+    confirmRecordStore: (c) => `确认 vc${c} 已在应用商店正式上架？确认后将解锁本地 OTA 目标。`,
+    confirmFull: (w, vn, vc, out) => `${w}开始构建 v${vn} (versionCode ${vc}) 生产 APK + AAB 整包？\n输出目录: ${out}`,
+    confirmTestApk: (host, out) => `构建连接测试服 (${host}) 的 QA APK？\n(不会修改生产基线或 AAB)\n输出目录: ${out}`,
+    confirmRollback: (t) => `创建回滚至 (${t}) 的 OTA 补丁？`,
+    errEnterKey: '请输入 ADMIN_KEY。',
+    errEnterOutputDir: '请输入输出目录路径。',
+    errWaitTarget: '请等待 OTA 目标加载完成后重试。',
+    errAlreadyReleased: '该 versionCode 已上架，请输入新的 versionCode。',
+    errRequestFailed: (s) => `请求失败 (${s})`,
+  },
+  'zh-TW': {
+    towerName: '發布控制塔',
+    sheetLink: 'Google 試算表 ↗',
+    refreshBtn: '🔄 重新整理',
+    analyzing: '正在分析發布狀態...',
+    step1Title: '1. 建立 OTA 修補程式',
+    otaTargetLabel: 'OTA 目標 · 未上架版本僅支援檢視與停止',
+    patchDefaultNote: '無原生變更時，僅針對變更的 Web 檔案產生增量熱更新修補程式。',
+    viewChangedFiles: '檢視變更檔案',
+    filterLabel: '篩選檔案',
+    filterPlaceholder: '例: js/ui',
+    thFile: '檔案',
+    thKind: '類型',
+    thSize: '大小',
+    moreTargetsSummary: '同時為其他版本建立',
+    moreTargetsNote: '從主目標依序建立，失敗時中止。已建立的修補程式會保留。',
+    btnPatchDefault: '📦 1) 建立修補程式',
+    step2Title: '2. Git 推送 (提交 · 推送)',
+    step2Note: '執行 <code>precheck</code> 檢查後提交並推送至目前分支，同時記錄管線歷程。',
+    commitMsgLabel: '提交訊息 (留空則自動填入日期時間)',
+    commitMsgPlaceholder: '例: 修正登入流程並最佳化介面',
+    btnGitPush: '⬆️ precheck + Git 推送',
+    viewDirtyFiles: '檢視未提交檔案',
+    thStatus: '狀態',
+    thDirtyFile: '變更檔案 (工作目錄)',
+    step3Title: '3. 伺服器部署 (測試 → 正式)',
+    step3Note: '依序執行 <code>precheck</code> → Worker(如有設定) → Cloudflare Pages 部署。<b>請先於測試環境驗證後再部署正式環境。</b>',
+    btnDeployTest: '🧪 部署測試環境',
+    btnDeployLive: '🚀 部署正式環境',
+    step4Title: '4. 驗證線上檔案並發布',
+    pubDefaultNote: '請先建立修補程式並完成正式環境部署後再發布。',
+    btnVerifyPatch: '驗證線上 OTA 檔案',
+    adminKeyLabel: 'ADMIN_KEY (僅於記憶體單次使用，不寫入磁碟)',
+    btnPublishDefault: '📣 2) 發布最新修補程式',
+    logTitle: '執行日誌',
+    btnCancel: '取消執行中的作業',
+    fullTitle: '商店完整建置 · 測試 APK',
+    recordStoreDefault: '記錄商店已上架',
+    fullNote: '僅在有<b>原生變更</b>或需要提高 Play Console <code>versionCode</code> 時執行。產物會儲存至設定的輸出資料夾。',
+    btnFull: '🏗️ 正式完整建置 (APK + AAB)',
+    btnTestApk: '🧪 建置測試伺服器 APK',
+    emergencyTitle: '緊急操作 · 停止與回復',
+    stopNote: '停止派發需在步驟 4 輸入 ADMIN_KEY。已下載修補程式的裝置不受影響。',
+    btnStopDefault: '🛑 停止修補程式',
+    rollbackTitle: '緊急回復 (OTA)',
+    rollbackTargetLabel: '回復目標',
+    btnRollbackDefault: '↩️ 建立回復修補程式',
+    cardGit: 'Git 分支 · 工作區',
+    cardTest: '測試伺服器',
+    cardLive: '正式伺服器',
+    cardFull: '完整建置 · 原生',
+    cardOta: 'OTA Web 修補',
+    opsTitle: '📋 OPS 試算表與伺服器同步檢查',
+    btnOpsCheck: '🔍 立即檢查',
+    opsChecking: '正在檢查 Google 試算表及測試/正式伺服器...',
+    outputDirTitle: '📁 建置產物 (APK·AAB) 與修補程式輸出資料夾',
+    outputDirPlaceholder: '例: Build 或 D:\\Releases',
+    btnSaveOutputDir: '💾 儲存路徑',
+    btnOpenOutputDir: '📂 開啟資料夾',
+    outputDirHintDefault: '完整建置 APK/AAB 儲存在此資料夾，OTA 修補程式複本儲存在 <code>&lt;資料夾&gt;/patches/</code>。',
+    timelineTitle: '📜 管線執行歷程',
+    thTime: '時間',
+    thStage: '階段',
+    thCommit: '提交',
+    thSummary: '摘要',
+    gitLogTitle: '🌿 最近 Git 提交',
+    thMessage: '提交訊息',
+    fullsTitle: '🏗️ 完整建置記錄',
+    thVersion: '版本',
+    thBuiltAt: '建置時間',
+    otaHistoryTitleDefault: '📦 OTA 修補記錄',
+    thPatch: '修補',
+    thFiles: '檔案',
+    thState: '狀態',
+    prevPage: '◀ 上一頁',
+    nextPage: '下一頁 ▶',
+    totalCount: (n) => `共 ${n} 筆`,
+    totalPaged: (n, p, tp) => `共 ${n} 筆 · 第 ${p} / ${tp} 頁`,
+    statusMap: { running: '執行中', ok: '完成', fail: '失敗', cancelled: '已取消' },
+    eventMap: {
+      git_push: '⬆️ Git 推送',
+      deploy_test: '🧪 測試部署',
+      deploy_live: '🚀 正式部署',
+      patch: '📦 OTA 修補',
+      publish: '📣 OTA 發布',
+      stop: '🛑 OTA 停止',
+      rollback: '↩️ 回復修補',
+      full: '🏗️ 完整建置',
+      test_apk: '🧪 測試 APK',
+    },
+    jobNames: {
+      patch: '建立修補程式', 'git-push': 'Git 推送', 'deploy-test': '測試部署', 'deploy-live': '正式部署',
+      'verify-patch': '驗證線上 OTA 檔案', publish: '發布修補程式', stop: '停止派發',
+      full: '完整建置', rollback: '回復修補程式', 'test-apk': '測試 APK', 'record-store': '記錄商店上架'
+    },
+    verifyStatus: {
+      running: '正在驗證線上檔案...',
+      ok: '線上檔案一致',
+      fail: '驗證失敗 · 請檢視日誌',
+      cancelled: '已取消驗證',
+    },
+    kindMap: { '수정': '修改', '추가': '新增', '삭제': '刪除' },
+    none: '無',
+    noRecord: '無記錄',
+    noDashDeploy: '尚無面板部署記錄',
+    noBaseline: '無基準線',
+    noNativeChanges: '無原生變更',
+    nativeChangesCount: (n) => `⚠️ 原生變更 ${n} 項`,
+    dirtySummary: (d, u) => `未提交 ${d} · 未推送 ${u}`,
+    commitsBehind: (n) => ` · 落後 ${n} 個提交`,
+    upToDate: ' · 最新',
+    storeConfirmed: '已上架',
+    storeUnconfirmed: '未上架 (僅檢視/停止)',
+    splitLine: (codes, candCode, conflictPatch) =>
+      `已確認上架 · ${codes || '無'}` +
+      (candCode ? `   /   vc${candCode} · 未上架，修改請包含在完整建置中` : '') +
+      (conflictPatch ? `   /   重建注意 · vc${candCode} P${conflictPatch} 已有發布記錄，若線上仍生效將阻擋重建。` : ''),
+    candidateStopPlaceholder: '停止用 ADMIN_KEY',
+    candidateStopBtn: (t) => `停止 ${t}`,
+    storeNoteCand: (c) => `vc${c} · 僅在商店正式上架後點擊下方按鈕解鎖 OTA 目標。`,
+    storeNoteDefault: '僅執行完整建置不會切換目前 OTA 目標。',
+    recordStoreBtn: (c) => `標記 vc${c} 已於商店上架`,
+    otaLiveActive: (p) => `P${p} 生效中`,
+    otaStopped: '已停止',
+    otaNone: '無發布記錄',
+    otaSummaryText: (c, live, next) => `僅限 vc${c} · 記錄狀態: ${live} · 下一個 P${next}`,
+    noFullBuild: '尚無完整建置記錄。',
+    otaHistoryFor: (c) => `📦 vc${c} OTA 修補記錄`,
+    pendingChoice: (c, p, sel) => `vc${c} P${p} · ${sel ? '已選擇' : '選擇'}`,
+    btnRollbackFor: (c) => `建立 vc${c} 回復修補程式`,
+    btnStopFor: (c, p) => `停止 vc${c} P${p}`,
+    btnPublishFor: (c, p) => `發布 vc${c} P${p}`,
+    patchReadyMeta: (n) => `可建立修補 (${n} 個檔案)`,
+    patchHoldMeta: '等待 / 受限',
+    latestMeta: '最新',
+    badgeGitDirty: (d, u) => `未提交 ${d} / 未推送 ${u}`,
+    badgeGitClean: '乾淨',
+    areaNative: (n) => `原生 ${n}`,
+    areaWeb: (n) => `Web ${n}`,
+    areaServer: (n) => `伺服器 ${n}`,
+    areaData: (n) => `資料 ${n}`,
+    areaOther: (n) => `其他 ${n}`,
+    areaNone: '無待發布變更',
+    noDirtyFiles: '無未提交的變更檔案',
+    badgeDeployBehind: (n) => `正式落後 ${n} 提交`,
+    badgeDeployLatest: '正式最新',
+    badgeDeployNever: '未部署',
+    deployUrls: (t, l) => `測試: ${t} · 正式: ${l}`,
+    badgeOtaStale: (p) => `P${p} 之後有變更`,
+    badgeOtaReady: '可 OTA',
+    badgeOtaLocked: '原生變更已鎖定',
+    badgeOtaPending: (p) => `P${p} 待發布`,
+    badgeOtaIdle: '閒置',
+    patchNoteReady: (ch, bytes, prev, since) => `較基準線變更 ${ch} 個 (${bytes}) · 較 ${prev} 內容變更 ${since} 個`,
+    noChangedWeb: '沒有變更的 Web 檔案。',
+    pubStale: (p, n) => `P${p} 缺少最近 ${n} 項 Web 變更，請先於步驟 1 重新建立修補程式。`,
+    pubPending: (p, v) => `待發布: <b>P${p}</b> (${v})。完成正式部署後請先驗證檔案再發布。`,
+    pubLatest: (p, st) => `最新修補程式 P${p} · ${st}`,
+    pubNone: '沒有可發布的修補程式。',
+    stateStopped: '已停止',
+    statePublished: '已發布',
+    stateUnpublished: '未發布',
+    badgeFullPrep: (c) => `vc${c} 上架準備`,
+    badgeFullRec: '建議建置',
+    badgeFullNone: '無需建置',
+    baseOption: '基礎完整建置內容 (與 APK 相同)',
+    btnPatchLocked: '上架前鎖定 OTA 建立',
+    badgeUnconfirmed: '未上架',
+    btnPublishLocked: '上架前鎖定發布',
+    pubStopTop: '可從頁面上方橫幅停止此版本的新下載。',
+    pubStopEmerg: '可在下方緊急操作中停止發布。',
+    pubStopNone: '目前沒有可停止的發布記錄。',
+    emptyTimeline: '尚無管線執行記錄',
+    emptyGitLog: '尚無提交記錄',
+    emptyChanged: '沒有變更的 Web 檔案',
+    moreRows: (n) => `... 其餘 ${n} 項`,
+    filesCount: (n) => `${n} 個檔案`,
+    rollbackTag: (t) => ` (回復至 ${t})`,
+    jobBannerText: (name, st) => `${name} · ${st} — 檢視執行日誌 ↓`,
+    jobInfoExit: (c) => ` (結束代碼 ${c})`,
+    outputDirHintSaved: (d) => `✅ 已儲存 — 完整建置 APK/AAB: <code>${d}</code> · OTA 修補程式: <code>${d}/patches/</code>`,
+    outputDirHint: (d) => `完整建置 APK/AAB: <code>${d}</code> · OTA 修補程式複本: <code>${d}/patches/</code>`,
+    btnPatchBuild: (labels) => `建立 ${labels.join(' + ')}`,
+    opsAllOk: '✓ 試算表 · 伺服器 · 內部文件 均正常',
+    opsWarnTitle: (n) => `⚠️ 需要確認 (${n} 項)`,
+    opsFail: '檢查失敗',
+    opsSheet: '試算表',
+    opsFetchErr: '讀取失敗',
+    opsAwaitingSync: '等待同步',
+    opsMatch: '一致',
+    opsMismatch: '不一致',
+    opsRows: (s, l) => `試算表 ${s} 列 / 本機 ${l} 列`,
+    opsTestSrv: '測試 /api/content',
+    opsLiveSrv: '正式 /api/content',
+    opsError: '錯誤',
+    opsTranslations: (n) => `翻譯 ${n} 筆`,
+    opsInternalDocs: '正式內部文件保護',
+    opsNoExposure: '未暴露',
+    opsDocsChecked: (n) => `已驗證 ${n} 條路徑受保護`,
+    opsCheckNeed: (n) => `${n} 項需檢查`,
+    confirmCancel: '確定要取消目前執行中的作業嗎？',
+    confirmGitPush: (b) => `執行 precheck 後提交並推送至分支 (${b})？`,
+    confirmDeployTest: '執行 precheck 後部署至測試伺服器？',
+    confirmDeployLive: '⚠️ 確定要部署至【正式伺服器】嗎？\n(precheck → Worker → Cloudflare Pages 正式環境)',
+    confirmPatch: (more) => `${more}僅於本機建立 OTA 修補程式？(部署與發布為獨立步驟)`,
+    confirmPublish: '確定要將最新 OTA 修補程式發布至線上裝置嗎？(請確保已完成正式部署)',
+    confirmStop: '停止所選版本的新下載？已下載修補程式的裝置保持不變。',
+    confirmRecordStore: (c) => `確認 vc${c} 已於應用程式商店正式上架？確認後將解鎖本機 OTA 目標。`,
+    confirmFull: (w, vn, vc, out) => `${w}開始建置 v${vn} (versionCode ${vc}) 正式 APK + AAB 完整建置？\n輸出資料夾: ${out}`,
+    confirmTestApk: (host, out) => `建置連線測試伺服器 (${host}) 的 QA APK？\n(不會修改正式基準線或 AAB)\n輸出資料夾: ${out}`,
+    confirmRollback: (t) => `建立回復至 (${t}) 的 OTA 修補程式？`,
+    errEnterKey: '請輸入 ADMIN_KEY。',
+    errEnterOutputDir: '請輸入輸出資料夾路徑。',
+    errWaitTarget: '請等待 OTA 目標載入完成後重試。',
+    errAlreadyReleased: '此 versionCode 已上架，請輸入新的 versionCode。',
+    errRequestFailed: (s) => `請求失敗 (${s})`,
+  }
+};
+
+const SUPPORTED_LANGS = ['en', 'ko', 'ja', 'zh-CN', 'zh-TW'];
+const LOCALE_MAP = { en: 'en-US', ko: 'ko-KR', ja: 'ja-JP', 'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW' };
+
+function detectLang() {
+  try {
+    const saved = localStorage.getItem('rct_lang');
+    if (SUPPORTED_LANGS.includes(saved)) return saved;
+  } catch (e) { /* ignore */ }
+  const nav = String(navigator.language || '').toLowerCase();
+  if (nav.startsWith('ko')) return 'ko';
+  if (nav.startsWith('ja')) return 'ja';
+  if (/^zh-(tw|hk|mo|hant)/.test(nav)) return 'zh-TW';
+  if (nav.startsWith('zh')) return 'zh-CN';
+  return 'en';
+}
+
+let LANG = detectLang();
+const T = () => I18N[LANG] || I18N.en;
+
+function applyStaticI18n() {
+  const dict = T();
+  document.documentElement.lang = LANG;
+  $('langSelect').value = LANG;
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const val = dict[el.getAttribute('data-i18n')];
+    if (typeof val === 'string') el.textContent = val;
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+    const val = dict[el.getAttribute('data-i18n-html')];
+    if (typeof val === 'string') el.innerHTML = val;
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    const val = dict[el.getAttribute('data-i18n-placeholder')];
+    if (typeof val === 'string') el.setAttribute('placeholder', val);
+  });
+}
+
+function localizeVerdict(v, S) {
+  if (LANG === 'ko') return v;
+  const lp = lastPatch();
+  const git = S.git || {};
+  const sf = git.sinceLiveFiles || { native: [], web: [], server: [], data: [], other: [] };
+  const STEP_MAPS = {
+    en: {
+      'Git 올리기': 'Git Push', 'Git 올리기 (커밋 · 푸시)': 'Git Push (Commit & Push)',
+      '테스트/라이브 배포': 'Deploy Test / Live', '테스트 서버 배포': 'Deploy Test Server',
+      '라이브 배포': 'Deploy Live Server', '라이브 서버 배포': 'Deploy Live Server',
+      '풀빌드 (APK+AAB)': 'Full Build (APK+AAB)', 'OTA 패치 만들기': 'Create OTA Patch',
+      '업로드 확인 → OTA 발행': 'Verify Upload → Publish OTA', '라이브 OTA 파일 확인': 'Verify Live OTA Files',
+      '발행': 'Publish', 'OPS 시트 반영 확인': 'Verify OPS Sheet Sync', 'OPS 시트 점검 (필요 시)': 'Check OPS Sheet (if needed)',
+    },
+    ja: {
+      'Git 올리기': 'Gitプッシュ', 'Git 올리기 (커밋 · 푸시)': 'Gitプッシュ (コミット・プッシュ)',
+      '테스트/라이브 배포': 'テスト/本番デプロイ', '테스트 서버 배포': 'テスト環境デプロイ',
+      '라이브 배포': '本番環境デプロイ', '라이브 서버 배포': '本番環境デプロイ',
+      '풀빌드 (APK+AAB)': 'フルビルド (APK+AAB)', 'OTA 패치 만들기': 'OTAパッチ作成',
+      '업로드 확인 → OTA 발행': '検証 → OTA公開', '라이브 OTA 파일 확인': '本番OTAファイル検証',
+      '발행': '公開', 'OPS 시트 반영 확인': 'OPSシート同期確認', 'OPS 시트 점검 (필요 시)': 'OPSシート確認 (必要時)',
+    },
+    'zh-CN': {
+      'Git 올리기': 'Git 推送', 'Git 올리기 (커밋 · 푸시)': 'Git 推送 (提交·推送)',
+      '테스트/라이브 배포': '测试/生产部署', '테스트 서버 배포': '部署测试服',
+      '라이브 배포': '部署生产服', '라이브 서버 배포': '部署生产服',
+      '풀빌드 (APK+AAB)': '整包构建 (APK+AAB)', 'OTA 패치 만들기': '创建 OTA 补丁',
+      '업로드 확인 → OTA 발행': '校验文件 → 发布 OTA', '라이브 OTA 파일 확인': '校验线上 OTA 文件',
+      '발행': '发布', 'OPS 시트 반영 확인': '确认 OPS 表格同步', 'OPS 시트 점검 (필요 시)': '检查 OPS 表格 (按需)',
+    },
+    'zh-TW': {
+      'Git 올리기': 'Git 推送', 'Git 올리기 (커밋 · 푸시)': 'Git 推送 (提交·推送)',
+      '테스트/라이브 배포': '測試/正式部署', '테스트 서버 배포': '部署測試環境',
+      '라이브 배포': '部署正式環境', '라이브 서버 배포': '部署正式環境',
+      '풀빌드 (APK+AAB)': '完整建置 (APK+AAB)', 'OTA 패치 만들기': '建立 OTA 修補程式',
+      '업로드 확인 → OTA 발행': '驗證檔案 → 發布 OTA', '라이브 OTA 파일 확인': '驗證線上 OTA 檔案',
+      '발행': '發布', 'OPS 시트 반영 확인': '確認 OPS 試算表同步', 'OPS 시트 점검 (필요 시)': '檢查 OPS 試算表 (依需求)',
+    },
+  };
+  const sm = STEP_MAPS[LANG] || STEP_MAPS.en;
+  const steps = (v.steps || []).map((s) => sm[s] || s);
+  const sample = (S.native.length ? S.native : sf.native).slice(0, 4).join(', ');
+  const webCnt = S.changed.length || sf.web.length;
+  const V = {
+    en: {
+      init: ['Initial Baseline Full Build Required', 'Run one Full Build (APK + AAB) to register the OTA baseline', 'Once a baseline is recorded, Release Control Tower automatically classifies server-only, OTA patch, and full build updates.'],
+      full: ['Full APK/AAB Build Required', `Native changes detected (${sample}) → Full build required`, 'Android native code, plugins, or config changed and cannot be shipped via Web OTA. Deploy and build a new APK/AAB.'],
+      stale: [`${S.sinceLast} web change(s) since P${lp?.patch}`, `Code changed after P${lp?.patch}. Create a fresh OTA patch.`, 'Create a new patch, push to Git, deploy Test & Live, verify uploaded files, and publish.'],
+      pub: [`OTA Patch P${lp?.patch} Ready to Publish`, `Next step · ${steps[0] || 'Publish'}`, 'Verify on Test before deploying Live. Publish per target versionCode.'],
+      ota: ['Web OTA Patchable (No Native Build)', 'Only web files changed → Ship via OTA patch without rebuilding APK/AAB', `0 native changes, ${webCnt} web change(s). Create an OTA patch, deploy, and publish.`],
+      srv: ['Server / Data Deploy Only (No OTA or Build)', 'Only server code or data tables changed → Deploy only', 'No client web or native changes detected. Deploying the server is sufficient.'],
+      git: ['Git Push Remaining (Build & Deploy Done)', 'Build & deploy complete → Commit and push baseline/version updates', 'Commit and push updated version metadata and release/ baselines to finish cleanly.'],
+      cand: ['Unreleased', `vc${S.current?.versionCode} is not marked as store-released · Excluded from OTA`, S.activePatch && !S.activePatch.stopped ? 'An existing published OTA was found. Check for conflicts before rebuilding the same versionCode.' : 'Include pre-release fixes in the full build.'],
+      clean: ['Up to Date', 'All code, deployments, and patches are up to date', 'Everything is synchronized across Git, server deployments, and OTA baselines.'],
+    },
+    ja: {
+      init: ['初回ベースライン フルビルドが必要', '初回フルビルド (APK + AAB) でOTAベースラインを登録してください', 'ベースライン登録後は、サーバーのみ / OTAパッチ / フルビルドを自動判定します。'],
+      full: ['APK/AAB フルビルド必須', `ネイティブ変更を検出 (${sample}) → フルビルドが必要です`, 'Androidネイティブコードや設定が変更されたためOTA配信できません。新しいAPK/AABをビルドしてください。'],
+      stale: [`P${lp?.patch} 以降のWeb変更 ${S.sinceLast} 件`, `P${lp?.patch} 作成後にコードが変更されました。最新OTAパッチを作成してください。`, '最新パッチを作成し、Gitプッシュ・テスト/本番デプロイ後に検証して公開してください。'],
+      pub: [`OTAパッチ P${lp?.patch} 公開待ち`, `次のステップ · ${steps[0] || '公開'}`, 'テスト環境で動作確認後に本番デプロイし、バージョン別に公開してください。'],
+      ota: ['OTAパッチで対応可能 (ビルド不要)', 'Webファイルのみ変更 → APK/AAB再ビルドなしでOTA配信できます', `ネイティブ変更 0 件、Web変更 ${webCnt} 件。OTAパッチ作成後にデプロイ・公開してください。`],
+      srv: ['サーバー/データデプロイのみ (OTA・ビルド不要)', 'サーバーコードまたはデータのみ変更 → デプロイのみで完了します', 'クライアントWeb/ネイティブに変更はありません。'],
+      git: ['Gitプッシュのみ残り (ビルド・デプロイ完了)', 'ビルド・デプロイ完了 → バージョン情報とベースラインをGitへプッシュしてください', 'release/ の更新をコミット・プッシュすれば完了です。'],
+      cand: ['ストア未公開', `vc${S.current?.versionCode} はストア公開未確認のためOTA対象外です`, S.activePatch && !S.activePatch.stopped ? '既存のOTA公開記録があります。同じコードの再ビルド前に競合を確認してください。' : '公開前の修正はフルビルドに含めてください。'],
+      clean: ['最新状態', 'すべてのコード・デプロイ・パッチが最新です', 'Git・サーバーデプロイ・OTAベースラインはすべて同期されています。'],
+    },
+    'zh-CN': {
+      init: ['需要首次基线整包构建', '请先执行一次整包构建 (APK + AAB) 以登记 OTA 基线', '登记基线后，系统将自动判断仅部署服务端、OTA 补丁或整包构建。'],
+      full: ['必须执行 APK/AAB 整包构建', `检测到原生变更 (${sample}) → 需要重新构建整包`, 'Android 原生代码、插件或配置已变更，无法通过 Web OTA 下发。请重新构建 APK/AAB。'],
+      stale: [`P${lp?.patch} 之后有 ${S.sinceLast} 项 Web 变更`, `P${lp?.patch} 生成后代码已变更，请重新创建最新 OTA 补丁。`, '创建新补丁后推送 Git、部署测试/生产服，校验文件后再发布。'],
+      pub: [`OTA 补丁 P${lp?.patch} 待发布`, `下一步 · ${steps[0] || '发布'}`, '请在测试服验证后部署生产服，并按版本逐个发布。'],
+      ota: ['可通过 OTA 补丁解决 (无需重打包)', '仅修改了 Web 文件 → 无需新 APK/AAB，直接通过 OTA 热更新', `原生变更 0 项，Web 变更 ${webCnt} 项。请先创建 OTA 补丁，再部署并发布。`],
+      srv: ['仅需部署服务端/数据 (无需 OTA 或打包)', '仅服务端代码或数据表变更 → 执行部署即可完成', '未检测到客户端 Web 或原生变更。'],
+      git: ['仅剩 Git 推送 (构建与部署已完成)', '构建与部署已完成 → 请将版本与基线变更推送至 Git', '将更新后的版本信息与 release/ 基线提交并推送即可收尾。'],
+      cand: ['未确认上架', `vc${S.current?.versionCode} 尚未确认上架 · 已排除出 OTA 目标`, S.activePatch && !S.activePatch.stopped ? '检测到已有 OTA 发布记录，重构建同一版本号前请确认无冲突。' : '上架前的修改请包含在整包构建中。'],
+      clean: ['已是最新状态', '所有代码、部署与补丁均为最新状态', 'Git、服务器部署与 OTA 基线均已保持同步。'],
+    },
+    'zh-TW': {
+      init: ['需要首次基準線完整建置', '請先執行一次完整建置 (APK + AAB) 以登錄 OTA 基準線', '登錄基準線後，系統將自動判斷僅部署伺服器、OTA 修補或完整建置。'],
+      full: ['必須執行 APK/AAB 完整建置', `偵測到原生變更 (${sample}) → 需要重新完整建置`, 'Android 原生程式碼、外掛或設定已變更，無法透過 Web OTA 派發。請重新建置 APK/AAB。'],
+      stale: [`P${lp?.patch} 之後有 ${S.sinceLast} 項 Web 變更`, `P${lp?.patch} 建立後程式碼已變更，請重新建立最新 OTA 修補程式。`, '建立新修補程式後推送 Git、部署測試/正式環境，驗證檔案後再發布。'],
+      pub: [`OTA 修補程式 P${lp?.patch} 待發布`, `下一步 · ${steps[0] || '發布'}`, '請於測試環境驗證後部署正式環境，並依版本逐一發布。'],
+      ota: ['可透過 OTA 修補解決 (無需重新打包)', '僅修改了 Web 檔案 → 無需新 APK/AAB，直接透過 OTA 熱更新', `原生變更 0 項，Web 變更 ${webCnt} 項。請先建立 OTA 修補程式，再部署並發布。`],
+      srv: ['僅需部署伺服器/資料 (無需 OTA 或打包)', '僅伺服器程式碼或資料表變更 → 執行部署即可完成', '未偵測到用戶端 Web 或原生變更。'],
+      git: ['僅剩 Git 推送 (建置與部署已完成)', '建置與部署已完成 → 請將版本與基準線變更推送至 Git', '將更新後的版本資訊與 release/ 基準線提交並推送即可完成。'],
+      cand: ['未確認上架', `vc${S.current?.versionCode} 尚未確認上架 · 已排除於 OTA 目標之外`, S.activePatch && !S.activePatch.stopped ? '偵測到既有 OTA 發布記錄，重建同一版本號前請確認無衝突。' : '上架前的修改請包含在完整建置中。'],
+      clean: ['已是最新狀態', '所有程式碼、部署與修補程式均為最新狀態', 'Git、伺服器部署與 OTA 基準線均已保持同步。'],
+    },
+  };
+  const pack = V[LANG] || V.en;
+  const key = (v.action === 'full' && !S.current) ? 'init'
+    : v.action === 'full' ? 'full'
+    : (v.action === 'ota' && S.stalePatch && lp) ? 'stale'
+    : (v.action === 'publish' && lp) ? 'pub'
+    : v.action === 'ota' ? 'ota'
+    : v.action === 'server_only' ? 'srv'
+    : v.action === 'git_only' ? 'git'
+    : v.action === 'candidate' ? 'cand'
+    : 'clean';
+  const [badge, title, detail] = pack[key];
+  return { ...v, badge, title, detail, steps: key === 'cand' ? [] : steps };
+}
+
 const TOKEN = new URLSearchParams(location.search).get('t') || '';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024).toFixed(1) + ' KB');
-const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR') : '-');
-const STATUS_KO = { running: '실행 중', ok: '완료', fail: '실패', cancelled: '취소됨' };
-const EVENT_KO = {
-  git_push: '⬆️ Git 올리기',
-  deploy_test: '🧪 테스트 배포',
-  deploy_live: '🚀 라이브 배포',
-  patch: '📦 OTA 패치',
-  publish: '📣 OTA 발행',
-  stop: '🛑 OTA 중지',
-  rollback: '↩️ 롤백 패치',
-  full: '🏗️ 풀빌드',
-  test_apk: '🧪 테스트 APK',
-};
+const when = (iso) => (iso ? new Date(iso).toLocaleString(LOCALE_MAP[LANG] || 'en-US') : '-');
 
 let S = null;
+let lastOps = null;
+let lastJobObj = null;
 let since = 0;
 let polling = null;
 const PAGE_SIZE = 8;
 const pageState = { timeline: 1, gitLog: 1, fulls: 1, patches: 1 };
 
 function renderPagedTable(key, rows, cols, emptyText, rowHtmlFn) {
+  const dict = T();
   const tbody = $(key);
   const pager = $(`pager-${key}`);
   const total = rows.length;
@@ -325,13 +1549,13 @@ function renderPagedTable(key, rows, cols, emptyText, rowHtmlFn) {
     : `<tr><td colspan="${cols}" class="muted">${esc(emptyText)}</td></tr>`;
   if (!pager) return;
   if (totalPages <= 1) {
-    pager.innerHTML = total ? `<span class="muted">총 ${total}건</span>` : '';
+    pager.innerHTML = total ? `<span class="muted">${esc(dict.totalCount(total))}</span>` : '';
     return;
   }
   pager.innerHTML = `
-    <span class="muted">총 ${total}건 · ${page} / ${totalPages} 페이지</span>
-    <button class="secondary" data-pg-key="${key}" data-pg-dir="-1" ${page <= 1 ? 'disabled' : ''}>◀ 이전</button>
-    <button class="secondary" data-pg-key="${key}" data-pg-dir="1" ${page >= totalPages ? 'disabled' : ''}>다음 ▶</button>
+    <span class="muted">${esc(dict.totalPaged(total, page, totalPages))}</span>
+    <button class="secondary" data-pg-key="${key}" data-pg-dir="-1" ${page <= 1 ? 'disabled' : ''}>${esc(dict.prevPage)}</button>
+    <button class="secondary" data-pg-key="${key}" data-pg-dir="1" ${page >= totalPages ? 'disabled' : ''}>${esc(dict.nextPage)}</button>
   `;
   pager.querySelectorAll('button[data-pg-key]').forEach((btn) => {
     btn.onclick = () => {
@@ -345,13 +1569,13 @@ async function api(path, opts = {}) {
   const res = await fetch(path, { ...opts, headers: { 'x-release-token': TOKEN, 'content-type': 'application/json' } });
   let data = null;
   try { data = await res.json(); } catch (e) { /* not json */ }
-  if (!res.ok || !data) throw new Error((data && data.error) || `요청 실패 (${res.status})`);
+  if (!res.ok || !data) throw new Error((data && data.error) || T().errRequestFailed(res.status));
   return data;
 }
 function showErr(msg) { const e = $('err'); e.textContent = msg; e.hidden = !msg; }
 function showPatchVerification(job) {
   const badge = $('verifyPatchStatus');
-  const label = { running: '라이브 파일 확인 중', ok: '라이브 파일 일치', fail: '확인 실패 · 작업 로그 참조', cancelled: '파일 확인 취소' }[job?.status];
+  const label = T().verifyStatus[job?.status];
   badge.hidden = !label;
   badge.textContent = label || '';
   badge.className = `pill${job?.status === 'ok' ? ' ok' : (job?.status === 'fail' ? ' err' : '')}`;
@@ -388,120 +1612,137 @@ $('otaCode').onchange = () => {
   return refresh();
 };
 
+function renderOpsCheck(r) {
+  const dict = T();
+  if (r.sheetUrl) { $('linkSheet').href = r.sheetUrl; $('linkSheet').style.display = ''; }
+  if (r.opsHubUrl) { $('linkOpsHub').href = r.opsHubUrl; $('linkOpsHub').style.display = ''; }
+
+  const warnHtml = r.warnings?.length
+    ? `<div class="warn" style="margin-bottom:8px">${esc(dict.opsWarnTitle(r.warnings.length))}<br>${r.warnings.map((w) => '• ' + esc(w)).join('<br>')}</div>`
+    : '';
+  const notesHtml = (r.notices || []).map((note) => `<span class="pill info">${esc(note)}</span>`).join(' ');
+  const statusHtml = warnHtml || notesHtml ? `${warnHtml}${notesHtml}` : `<span class="pill ok">${esc(dict.opsAllOk)}</span>`;
+  $('opsSummary').innerHTML = `${statusHtml} <span class="ops-detail">(${esc(when(r.checkedAt))})</span>`;
+
+  const boxes = [];
+  for (const t of (r.tables || [])) {
+    const awaitingSync = t.sheetOnly || t.syncPending;
+    const label = t.error ? dict.opsFetchErr : (awaitingSync ? dict.opsAwaitingSync : (t.ok ? dict.opsMatch : dict.opsMismatch));
+    const detail = t.error ? esc(t.error)
+      : (LANG === 'ko'
+        ? (t.syncPending ? `마스터 시트에 추가한 뒤 OPS에서 적용하면 라이브에 ${t.missingInLive}건 반영됩니다.`
+          : t.sheetOnly ? '라이브에 적용된 번역을 마스터 시트에 추가하면 동기화가 완료됩니다.'
+          : t.publishPending ? `OPS에서 시트를 불러와 적용하면 라이브에 ${t.sheetLiveDiff}건 반영됩니다.`
+          : t.sheetLiveDiff > 0 ? `라이브 게시본과 ${t.sheetLiveDiff}행 차이`
+          : t.sheetLiveDiff === 0 ? '시트에 있는 번역은 라이브 게시본과 일치합니다.' : '')
+        : (t.syncPending ? `Add to master sheet and apply in OPS to publish ${t.missingInLive} item(s) live.`
+          : t.sheetOnly ? 'Already live; add these rows to the master sheet to complete sync.'
+          : t.publishPending ? `Import & apply sheet in OPS to publish ${t.sheetLiveDiff} item(s) live.`
+          : t.sheetLiveDiff > 0 ? `${t.sheetLiveDiff} row(s) differ from live`
+          : t.sheetLiveDiff === 0 ? 'Sheet translations match live.' : ''));
+    const keys = t.missingKeys?.length
+      ? `<details class="ops-keys"><summary>${LANG === 'ko' ? `시트에 추가할 키 ${t.missingKeys.length}건` : `${t.missingKeys.length} key(s) missing in sheet`}</summary><ul>${t.missingKeys.map((key) => `<li><code>${esc(key)}</code></li>`).join('')}</ul></details>` : '';
+    boxes.push(`<div class="ops-box"><div><b>${esc(dict.opsSheet)}: ${esc(t.tab)}</b> <span class="pill ${awaitingSync ? 'info' : (t.ok ? 'ok' : 'warn')}">${esc(label)}</span></div><div class="ops-detail">${esc(dict.opsRows(t.sheetRows ?? '?', t.localRows))}</div>${detail ? `<div class="ops-detail">${detail}</div>` : ''}${keys}</div>`);
+  }
+  if (r.servers?.test) {
+    const ts = r.servers.test;
+    boxes.push(`<div class="ops-box"><div><b>${esc(dict.opsTestSrv)}</b> <span class="pill ${ts.ok ? 'ok' : 'err'}">${ts.ok ? `v${ts.version}` : esc(dict.opsError)}</span></div><div class="muted" style="margin-top:4px">${ts.ok ? esc(dict.opsTranslations(ts.translations)) : esc(ts.error)}</div></div>`);
+  }
+  if (r.servers?.live) {
+    const ls = r.servers.live;
+    const allSheetsMatch = (r.tables || []).every((t) => t.ok);
+    const liveMatchesSheet = !(r.tables || []).some((t) => t.sheetLiveDiff > 0);
+    const translations = (r.tables || []).find((t) => t.tab === 'translations');
+    const pendingTranslationCount = translations?.publishPending ? translations.sheetLiveDiff
+      : (translations?.syncPending ? translations.missingInLive : 0);
+    const liveOk = ls.ok && (ls.version > 0 ? liveMatchesSheet : allSheetsMatch);
+    const liveDesc = !ls.ok
+      ? esc(ls.error)
+      : (LANG === 'ko'
+        ? (ls.version > 0 ? `OPS 게시본 적용 · 번역 ${ls.translations}건${liveMatchesSheet || pendingTranslationCount ? '' : ' · 마스터 시트와 차이 있음'}` : (allSheetsMatch ? '코드 기본값 사용 중 (시트 키 일치)' : '코드 기본값 사용 중 · 마스터 시트와 키 차이 있음'))
+        : (ls.version > 0 ? `OPS published · ${ls.translations} translations${liveMatchesSheet || pendingTranslationCount ? '' : ' · differs from sheet'}` : (allSheetsMatch ? 'Using bundled defaults (keys match sheet)' : 'Using bundled defaults · differs from sheet')));
+    boxes.push(`<div class="ops-box"><div><b>${esc(dict.opsLiveSrv)}</b> <span class="pill ${pendingTranslationCount ? 'info' : (liveOk ? 'ok' : 'warn')}">${ls.ok ? (ls.version > 0 ? `v${ls.version}` : 'v0') : esc(dict.opsError)}</span></div><div class="ops-detail">${liveDesc}</div>${pendingTranslationCount ? `<div class="ops-detail">${LANG === 'ko' ? `추가 번역 ${pendingTranslationCount}건 적용 대기` : `${pendingTranslationCount} additional translation(s) pending`}</div>` : ''}</div>`);
+  }
+  if (r.internalDocs?.length) {
+    const pending = r.internalDocs.filter((d) => !d.ok);
+    boxes.push(`<div class="ops-box"><div><b>${esc(dict.opsInternalDocs)}</b> <span class="pill ${pending.length === 0 ? 'ok' : 'err'}">${esc(pending.length === 0 ? dict.opsNoExposure : dict.opsCheckNeed(pending.length))}</span></div><div class="muted" style="margin-top:4px">${pending.length === 0 ? esc(dict.opsDocsChecked(r.internalDocs.length)) : pending.map((d) => `${esc(d.path)}(${esc(d.status)})`).join(', ')}</div></div>`);
+  }
+  $('opsGrid').innerHTML = boxes.join('');
+}
+
 async function runOpsCheck() {
-  $('opsSummary').textContent = '구글 시트 및 테스트·라이브 서버를 점검 중...';
+  $('opsSummary').textContent = T().opsChecking;
   $('btnOpsCheck').disabled = true;
   try {
     const r = await api('/api/ops-check');
-    if (r.sheetUrl) { $('linkSheet').href = r.sheetUrl; $('linkSheet').style.display = ''; }
-    if (r.opsHubUrl) { $('linkOpsHub').href = r.opsHubUrl; $('linkOpsHub').style.display = ''; }
-
-    const warnHtml = r.warnings?.length
-      ? `<div class="warn" style="margin-bottom:8px">⚠️ 확인 필요 (${r.warnings.length}건)<br>${r.warnings.map((w) => '• ' + esc(w)).join('<br>')}</div>`
-      : '';
-    const notesHtml = (r.notices || []).map((note) => `<span class="pill info">${esc(note)}</span>`).join(' ');
-    const statusHtml = warnHtml || notesHtml ? `${warnHtml}${notesHtml}` : '<span class="pill ok">✓ 시트 · 서버 · 내부문서 모두 정상</span>';
-    $('opsSummary').innerHTML = `${statusHtml} <span class="ops-detail">(${esc(when(r.checkedAt))})</span>`;
-
-    const boxes = [];
-    for (const t of (r.tables || [])) {
-      const awaitingSync = t.sheetOnly || t.syncPending;
-      const label = t.error ? '조회 실패' : (awaitingSync ? '시트 반영 대기' : (t.ok ? '일치' : '불일치'));
-      const detail = t.error ? esc(t.error)
-        : t.syncPending ? `마스터 시트에 추가한 뒤 OPS에서 적용하면 라이브에 ${t.missingInLive}건 반영됩니다.`
-        : t.sheetOnly ? '라이브에 적용된 번역을 마스터 시트에 추가하면 동기화가 완료됩니다.'
-        : t.publishPending ? `OPS에서 시트를 불러와 적용하면 라이브에 ${t.sheetLiveDiff}건 반영됩니다.`
-        : t.sheetLiveDiff > 0 ? `라이브 게시본과 ${t.sheetLiveDiff}행 차이`
-        : t.sheetLiveDiff === 0 ? '시트에 있는 번역은 라이브 게시본과 일치합니다.' : '';
-      const keys = t.missingKeys?.length
-        ? `<details class="ops-keys"><summary>시트에 추가할 키 ${t.missingKeys.length}건</summary><ul>${t.missingKeys.map((key) => `<li><code>${esc(key)}</code></li>`).join('')}</ul></details>` : '';
-      boxes.push(`<div class="ops-box"><div><b>시트: ${esc(t.tab)}</b> <span class="pill ${awaitingSync ? 'info' : (t.ok ? 'ok' : 'warn')}">${label}</span></div><div class="ops-detail">시트 ${t.sheetRows ?? '?'}행 / 로컬 ${t.localRows}행</div>${detail ? `<div class="ops-detail">${detail}</div>` : ''}${keys}</div>`);
-    }
-    if (r.servers?.test) {
-      const ts = r.servers.test;
-      boxes.push(`<div class="ops-box"><div><b>테스트 /api/content</b> <span class="pill ${ts.ok ? 'ok' : 'err'}">${ts.ok ? `v${ts.version}` : '오류'}</span></div><div class="muted" style="margin-top:4px">${ts.ok ? `번역 ${ts.translations}건` : esc(ts.error)}</div></div>`);
-    }
-    if (r.servers?.live) {
-      const ls = r.servers.live;
-      const allSheetsMatch = (r.tables || []).every((t) => t.ok);
-      const liveMatchesSheet = !(r.tables || []).some((t) => t.sheetLiveDiff > 0);
-      const translations = (r.tables || []).find((t) => t.tab === 'translations');
-      const pendingTranslationCount = translations?.publishPending ? translations.sheetLiveDiff
-        : (translations?.syncPending ? translations.missingInLive : 0);
-      const liveOk = ls.ok && (ls.version > 0 ? liveMatchesSheet : allSheetsMatch);
-      const liveDesc = !ls.ok
-        ? esc(ls.error)
-        : (ls.version > 0 ? `OPS 게시본 적용 · 번역 ${ls.translations}건${liveMatchesSheet || pendingTranslationCount ? '' : ' · 마스터 시트와 차이 있음'}` : (allSheetsMatch ? '코드 기본값 사용 중 (시트 키 일치)' : '코드 기본값 사용 중 · 마스터 시트와 키 차이 있음'));
-      boxes.push(`<div class="ops-box"><div><b>라이브 /api/content</b> <span class="pill ${pendingTranslationCount ? 'info' : (liveOk ? 'ok' : 'warn')}">${ls.ok ? (ls.version > 0 ? `v${ls.version}` : 'v0 기본값') : '오류'}</span></div><div class="ops-detail">${liveDesc}</div>${pendingTranslationCount ? `<div class="ops-detail">추가 번역 ${pendingTranslationCount}건 적용 대기</div>` : ''}</div>`);
-    }
-    if (r.internalDocs?.length) {
-      const pending = r.internalDocs.filter((d) => !d.ok);
-      boxes.push(`<div class="ops-box"><div><b>라이브 내부 문서 보호</b> <span class="pill ${pending.length === 0 ? 'ok' : 'err'}">${pending.length === 0 ? '노출 없음' : `${pending.length}건 확인 필요`}</span></div><div class="muted" style="margin-top:4px">${pending.length === 0 ? `${r.internalDocs.length}개 경로에서 문서가 반환되지 않음` : pending.map((d) => `${esc(d.path)}(${esc(d.status)})`).join(', ')}</div></div>`);
-    }
-    $('opsGrid').innerHTML = boxes.join('');
+    lastOps = r;
+    renderOpsCheck(r);
   } catch (e) {
-    $('opsSummary').innerHTML = `<span class="pill err">점검 실패</span> ${esc(e.message)}`;
+    $('opsSummary').innerHTML = `<span class="pill err">${esc(T().opsFail)}</span> ${esc(e.message)}`;
   } finally {
     $('btnOpsCheck').disabled = false;
   }
 }
 
 function render() {
+  if (!S) return;
+  const dict = T();
   const cur = S.current;
-  const released = code => S.storeCodes.includes(code);
+  const released = (code) => S.storeCodes.includes(code);
   const work = S.working;
   const candidate = work && !released(work.versionCode);
-  const conflict = candidate && S.offers.find(o => o.versionCode === work.versionCode)?.patch;
-  $('releaseSplit').textContent = '스토어 출시 확인 · ' + (S.storeCodes.map(c => 'vc'+c).join(', ') || '없음') +
-    (candidate ? '   /   vc' + work.versionCode + ' · 출시 미확인, 수정 사항은 풀빌드에 포함' : '') +
-    (conflict ? '   /   재빌드 주의 · vc' + work.versionCode + ' P' + conflict + ' 발행 기록 있음. 서버에서 활성 상태면 재빌드가 차단됩니다.' : '');
+  const conflict = candidate && S.offers.find((o) => o.versionCode === work.versionCode)?.patch;
+  $('releaseSplit').textContent = dict.splitLine(S.storeCodes.map((c) => 'vc' + c).join(', '), candidate ? work.versionCode : null, conflict || null);
   $('releaseSplit').className = 'guide ' + (conflict ? 'warn' : 'info');
   if (conflict) {
-    const offer = S.offers.find(o => o.versionCode === work.versionCode);
+    const offer = S.offers.find((o) => o.versionCode === work.versionCode);
     const target = `vc${offer.versionCode} P${offer.patch}`;
     const row = document.createElement('div');
     row.className = 'btn-row';
-    row.innerHTML = '<input id="candidateKey" type="password" autocomplete="off" style="flex:1 1 190px;max-width:320px" placeholder="중지용 ADMIN_KEY"><button class="danger" id="candidateStop"></button>';
+    row.innerHTML = `<input id="candidateKey" type="password" autocomplete="off" style="flex:1 1 190px;max-width:320px" placeholder="${esc(dict.candidateStopPlaceholder)}"><button class="danger" id="candidateStop"></button>`;
     $('releaseSplit').append(row);
     const key = $('candidateKey'), stop = $('candidateStop');
-    key.setAttribute('aria-label', target + ' 중지용 ADMIN_KEY');
-    stop.textContent = target + ' 중지';
+    key.setAttribute('aria-label', `${target} ${dict.candidateStopPlaceholder}`);
+    stop.textContent = dict.candidateStopBtn(target);
     stop.onclick = async () => {
       if (loadingTarget || !stop.isConnected) return;
       const adminKey = key.value.trim();
-      if (!adminKey) { showErr(target + ' 중지용 ADMIN_KEY를 입력하세요.'); key.focus(); return; }
-      if (!window.confirm(target + ' 신규 다운로드만 중지할까요? 이미 받은 패치와 다른 버전은 유지됩니다.')) return;
+      if (!adminKey) { showErr(dict.errEnterKey); key.focus(); return; }
+      if (!window.confirm(dict.confirmStop)) return;
       stop.disabled = true;
       key.value = '';
-      // The conflict belongs to the working build, independent of the OTA selector.
       const started = await submitJob('stop', { adminKey, targetCode: offer.versionCode, expectedPatch: offer.latest });
       if (!started) stop.disabled = false;
     };
   }
-  $('storeNote').textContent = candidate ? 'vc' + work.versionCode + ' · 실제 스토어 출시 후에만 아래 버튼으로 OTA 대상을 추가하세요.' : '풀빌드만으로 OTA 대상이 바뀌지 않습니다.';
+  $('storeNote').textContent = candidate ? dict.storeNoteCand(work.versionCode) : dict.storeNoteDefault;
   $('recordStore').hidden = !candidate || work.status !== 'built';
-  $('recordStore').textContent = 'vc' + work?.versionCode + ' 스토어 출시 완료 기록';
+  $('recordStore').textContent = work ? dict.recordStoreBtn(work.versionCode) : dict.recordStoreDefault;
+
   const git = S.git || {};
   const pl = S.pipeline || { deploys: {}, events: [] };
-  const v = S.verdict || { level: 'info', badge: '-', title: '-', detail: '', steps: [] };
+  const rawVerdict = S.verdict || { level: 'info', badge: '-', title: '-', detail: '', steps: [] };
+  const v = localizeVerdict({ ...rawVerdict }, S);
 
-  $('pageTitle').textContent = `${S.config.appTitle || 'App'} · 릴리스 컨트롤 타워`;
+  $('pageTitle').textContent = `${S.config.appTitle || 'App'} · ${dict.towerName}`;
   $('ver').textContent = `v${S.platform.versionName} (vc${S.platform.versionCode}) · ${S.config.packageId}`;
   if (S.config.opsHubUrl) { $('linkOpsHub').href = S.config.opsHubUrl; $('linkOpsHub').style.display = ''; }
   else { $('linkOpsHub').style.display = 'none'; }
   if (S.config.resolvedOutputDir) {
     if (!$('outputDirInput').value) $('outputDirInput').value = S.config.resolvedOutputDir;
     $('outputDirStatus').textContent = S.config.resolvedOutputDir;
-    $('outputDirHint').innerHTML = `풀빌드 APK·AAB: <code>${esc(S.config.resolvedOutputDir)}</code> · OTA 패치 사본: <code>${esc(S.config.resolvedOutputDir)}\\patches\\</code>`;
+    $('outputDirHint').innerHTML = dict.outputDirHint(esc(S.config.resolvedOutputDir));
   }
 
   const split = cur && cur.versionCode !== work?.versionCode;
-  if (split && released(cur.versionCode) && v.action === 'ota' && !S.stalePatch) {
-    v.title = `vc${cur.versionCode} 사용자용 OTA · 다음 P${S.nextPatch}`;
-    v.badge = '출시 버전 수정';
-    v.detail = `이 패치는 vc${cur.versionCode} 기기에만 적용됩니다. vc${work.versionCode} 풀빌드 파일은 바뀌지 않습니다.`;
+  if (split && released(cur.versionCode) && rawVerdict.action === 'ota' && !S.stalePatch) {
+    v.title = LANG === 'ko' ? `vc${cur.versionCode} 사용자용 OTA · 다음 P${S.nextPatch}` : `OTA for vc${cur.versionCode} users · Next P${S.nextPatch}`;
+    v.badge = LANG === 'ko' ? '출시 버전 수정' : 'Released Version Patch';
+    v.detail = LANG === 'ko'
+      ? `이 패치는 vc${cur.versionCode} 기기에만 적용됩니다. vc${work.versionCode} 풀빌드 파일은 바뀌지 않습니다.`
+      : `Applies only to vc${cur.versionCode} devices. Your vc${work.versionCode} working build is unaffected.`;
   }
-  // 자동 판결 배너
+
   const gb = $('guideBox');
   gb.className = `guide ${v.level || 'info'}`;
   gb.innerHTML = `
@@ -513,41 +1754,41 @@ function render() {
     ${v.steps && v.steps.length ? `<div class="steps">${v.steps.map((s) => `<span class="step-chip">${esc(s)}</span>`).join('')}</div>` : ''}
   `;
 
-  // 상단 5개 환경 카드
+  // Top 5 environment cards
   $('cGit').textContent = `${git.branch || '-'} · #${git.shortHash || '-'}`;
-  $('cGitMeta').textContent = `미커밋 ${git.dirtyCount || 0}건 · 미푸시 ${git.unpushed || 0}건`;
+  $('cGitMeta').textContent = dict.dirtySummary(git.dirtyCount || 0, git.unpushed || 0);
 
   const dt = pl.deploys?.test;
-  $('cTest').textContent = dt ? `#${dt.shortHash}` : '기록 없음';
-  $('cTestMeta').textContent = dt ? `${when(dt.at)}${git.aheadOfTest > 0 ? ` · ${git.aheadOfTest}커밋 뒤처짐` : ' · 최신'}` : '대시보드 배포 기록 없음';
+  $('cTest').textContent = dt ? `#${dt.shortHash}` : dict.noRecord;
+  $('cTestMeta').textContent = dt ? `${when(dt.at)}${git.aheadOfTest > 0 ? dict.commitsBehind(git.aheadOfTest) : dict.upToDate}` : dict.noDashDeploy;
 
   const dl = pl.deploys?.live;
-  $('cLive').textContent = dl ? `#${dl.shortHash}` : '기록 없음';
-  $('cLiveMeta').textContent = dl ? `${when(dl.at)}${git.aheadOfLive > 0 ? ` · ${git.aheadOfLive}커밋 뒤처짐` : ' · 최신'}` : '대시보드 배포 기록 없음';
+  $('cLive').textContent = dl ? `#${dl.shortHash}` : dict.noRecord;
+  $('cLiveMeta').textContent = dl ? `${when(dl.at)}${git.aheadOfLive > 0 ? dict.commitsBehind(git.aheadOfLive) : dict.upToDate}` : dict.noDashDeploy;
 
-  $('cFull').textContent = S.working ? `v${S.working.versionName} (vc${S.working.versionCode})` : '기준선 없음';
-  $('cNative').textContent = S.native.length ? `⚠️ 네이티브 변경 ${S.native.length}건` : '네이티브 변경 없음';
+  $('cFull').textContent = S.working ? `v${S.working.versionName} (vc${S.working.versionCode})` : dict.noBaseline;
+  $('cNative').textContent = S.native.length ? dict.nativeChangesCount(S.native.length) : dict.noNativeChanges;
 
   const lp = lastPatch();
-  $('otaCode').replaceChildren(...[...S.fulls].reverse().map(f =>
-    new Option(`vc${f.versionCode}  ·  ${f.versionName}${released(f.versionCode) ? '  ·  출시 확인' : '  ·  출시 미확인 (조회·중지)'}`, f.versionCode)));
+  $('otaCode').replaceChildren(...[...S.fulls].reverse().map((f) =>
+    new Option(`vc${f.versionCode}  ·  ${f.versionName}  ·  ${released(f.versionCode) ? dict.storeConfirmed : dict.storeUnconfirmed}`, f.versionCode)));
   $('otaCode').value = cur?.versionCode || '';
   const active = S.activePatch;
-  const liveLabel = active && !active.stopped ? `P${active.patch} 발행 중` : active ? '중지됨' : '발행 기록 없음';
-  $('otaSummary').textContent = cur ? `vc${cur.versionCode} 전용 · 기록상 ${liveLabel} · 다음 P${S.nextPatch}` : '풀빌드 기록이 없습니다.';
-  $('otaHistoryTitle').textContent = cur ? `📦 vc${cur.versionCode} OTA 패치 기록` : '📦 OTA 패치 기록';
+  const liveLabel = active && !active.stopped ? dict.otaLiveActive(active.patch) : active ? dict.otaStopped : dict.otaNone;
+  $('otaSummary').textContent = cur ? dict.otaSummaryText(cur.versionCode, liveLabel, S.nextPatch) : dict.noFullBuild;
+  $('otaHistoryTitle').textContent = cur ? dict.otaHistoryFor(cur.versionCode) : dict.otaHistoryTitleDefault;
   $('cPatch').textContent = cur ? `vc${cur.versionCode} · ${liveLabel}` : '-';
-  $('emergency').textContent = '긴급 조치 · 중지 및 되돌리기' + (cur ? ' · vc' + cur.versionCode : '');
-  const others = S.offers.filter(o => released(o.versionCode) && o.versionCode !== cur?.versionCode).reverse();
+  $('emergency').textContent = dict.emergencyTitle + (cur ? ' · vc' + cur.versionCode : '');
+  const others = S.offers.filter((o) => released(o.versionCode) && o.versionCode !== cur?.versionCode).reverse();
   $('moreTargets').hidden = !others.length || !S.canPatch;
-  $('extraCodes').innerHTML = others.map(o => `<label><input type="checkbox" value="${o.versionCode}"> vc${o.versionCode} · P${o.next}</label>`).join('');
+  $('extraCodes').innerHTML = others.map((o) => `<label><input type="checkbox" value="${o.versionCode}"> vc${o.versionCode} · P${o.next}</label>`).join('');
   updatePatchLabel();
   $('pendingCodes').replaceChildren();
-  for (const offer of S.offers.filter(o => released(o.versionCode) && o.pending)) {
+  for (const offer of S.offers.filter((o) => released(o.versionCode) && o.pending)) {
     const button = document.createElement('button');
     button.className = 'secondary';
     button.disabled = offer.versionCode === cur?.versionCode;
-    button.textContent = `vc${offer.versionCode} P${offer.pending} · ${button.disabled ? '선택됨' : '선택'}`;
+    button.textContent = dict.pendingChoice(offer.versionCode, offer.pending, button.disabled);
     button.onclick = () => {
       if (loadingTarget) return;
       $('otaCode').value = offer.versionCode;
@@ -555,48 +1796,50 @@ function render() {
     };
     $('pendingCodes').append(button);
   }
-  $('btnRollback').textContent = cur ? `vc${cur.versionCode} 되돌리기 패치 만들기` : '되돌리기';
-  $('btnStop').textContent = active && !active.stopped ? `vc${cur.versionCode} P${active.patch} 중지` : '패치 중지';
-  $('btnPublish').textContent = lp ? `vc${cur.versionCode} P${lp.patch} 발행` : '최신 패치 발행';
-  $('cPatchMeta').textContent = S.canPatch ? `패치 가능 (${S.changed.length}파일)` : (S.reason ? '대기/제한' : '최신');
+  $('btnRollback').textContent = cur ? dict.btnRollbackFor(cur.versionCode) : dict.btnRollbackDefault;
+  $('btnStop').textContent = active && !active.stopped ? dict.btnStopFor(cur.versionCode, active.patch) : dict.btnStopDefault;
+  $('btnPublish').textContent = lp ? dict.btnPublishFor(cur.versionCode, lp.patch) : dict.btnPublishDefault;
+  $('cPatchMeta').textContent = S.canPatch ? dict.patchReadyMeta(S.changed.length) : (S.reason ? dict.patchHoldMeta : dict.latestMeta);
 
   const reason = $('reason');
   const isBenignReason = !S.reason || /바뀐 웹 파일이 없습니다|내용이 같습니다/.test(S.reason);
-  reason.textContent = isBenignReason ? '' : S.reason;
+  const localizedReason = LANG === 'ko' ? S.reason : (S.reason === '풀빌드 기록이 없습니다. 먼저 풀빌드를 하세요.' ? 'No full build recorded yet. Run a full build first.' : S.reason);
+  reason.textContent = isBenignReason ? '' : localizedReason;
   reason.hidden = isBenignReason;
 
-  $('panelPublish').className = 'panel' + (v.action === 'publish' && v.steps[0] === '라이브 OTA 파일 확인' ? ' highlight' : '');
-  // 패널 강조
-  $('panelGit').className = `panel ${(v.action !== 'ota' && (git.dirtyCount > 0 || git.unpushed > 0)) ? 'highlight' : ''}`;
-  $('panelDeploy').className = `panel ${v.action === 'server_only' || v.steps?.[0]?.includes('배포') ? 'highlight' : ''}`;
-  $('panelOta').className = `panel ${v.action === 'ota' ? 'highlight' : ''}`;
-  $('panelFull').className = `panel ${v.action === 'full' ? 'highlight-warn' : ''}`;
+  $('panelPublish').className = 'panel' + (rawVerdict.action === 'publish' && rawVerdict.steps?.[0] === '라이브 OTA 파일 확인' ? ' highlight' : '');
+  $('panelGit').className = `panel ${(rawVerdict.action !== 'ota' && (git.dirtyCount > 0 || git.unpushed > 0)) ? 'highlight' : ''}`;
+  $('panelDeploy').className = `panel ${rawVerdict.action === 'server_only' || rawVerdict.steps?.[0]?.includes('배포') ? 'highlight' : ''}`;
+  $('panelOta').className = `panel ${rawVerdict.action === 'ota' ? 'highlight' : ''}`;
+  $('panelFull').className = `panel ${rawVerdict.action === 'full' ? 'highlight-warn' : ''}`;
 
-  // Step 1: Git
-  $('badgeGit').textContent = (git.dirtyCount > 0 || git.unpushed > 0) ? `미커밋 ${git.dirtyCount} / 미푸시 ${git.unpushed}` : '깨끗함';
+  // Git panel
+  $('badgeGit').textContent = (git.dirtyCount > 0 || git.unpushed > 0) ? dict.badgeGitDirty(git.dirtyCount, git.unpushed) : dict.badgeGitClean;
   $('btnGitPush').disabled = (git.dirtyCount === 0 && git.unpushed === 0);
   const sf = git.sinceLiveFiles || { native: [], web: [], server: [], data: [], other: [] };
   $('areaChips').innerHTML = [
-    sf.native.length ? `<span class="area-chip native">네이티브 ${sf.native.length}</span>` : '',
-    sf.web.length ? `<span class="area-chip web">웹 ${sf.web.length}</span>` : '',
-    sf.server.length ? `<span class="area-chip server">서버 ${sf.server.length}</span>` : '',
-    sf.data.length ? `<span class="area-chip data">데이터 ${sf.data.length}</span>` : '',
-    sf.other.length ? `<span class="area-chip">기타 ${sf.other.length}</span>` : '',
-  ].filter(Boolean).join('') || '<span class="area-chip">누적 변경 없음</span>';
+    sf.native.length ? `<span class="area-chip native">${esc(dict.areaNative(sf.native.length))}</span>` : '',
+    sf.web.length ? `<span class="area-chip web">${esc(dict.areaWeb(sf.web.length))}</span>` : '',
+    sf.server.length ? `<span class="area-chip server">${esc(dict.areaServer(sf.server.length))}</span>` : '',
+    sf.data.length ? `<span class="area-chip data">${esc(dict.areaData(sf.data.length))}</span>` : '',
+    sf.other.length ? `<span class="area-chip">${esc(dict.areaOther(sf.other.length))}</span>` : '',
+  ].filter(Boolean).join('') || `<span class="area-chip">${esc(dict.areaNone)}</span>`;
   $('dirtyTable').innerHTML = (git.dirtyFiles && git.dirtyFiles.length)
     ? git.dirtyFiles.map((d) => `<tr><td><b>${esc(d.status)}</b></td><td>${esc(d.path)}</td></tr>`).join('')
-    : '<tr><td colspan="2" class="muted">미커밋 변경 파일 없음</td></tr>';
+    : `<tr><td colspan="2" class="muted">${esc(dict.noDirtyFiles)}</td></tr>`;
 
-  // Step 2: Deploy
-  $('badgeDeploy').textContent = git.aheadOfLive > 0 ? `라이브 ${git.aheadOfLive}커밋 뒤처짐` : (dl ? '라이브 최신' : '미배포');
-  $('deployUrls').innerHTML = `테스트: <a href="${esc(S.config.testApiBase || '#')}" target="_blank" rel="noopener" style="color:#7dd3fc">${esc(S.config.testApiBase || '-')}</a> · 라이브: <a href="${esc(S.config.apiBase || '#')}" target="_blank" rel="noopener" style="color:#86efac">${esc(S.config.apiBase || '-')}</a>`;
+  // Deploy panel
+  $('badgeDeploy').textContent = git.aheadOfLive > 0 ? dict.badgeDeployBehind(git.aheadOfLive) : (dl ? dict.badgeDeployLatest : dict.badgeDeployNever);
+  const testLink = `<a href="${esc(S.config.testApiBase || '#')}" target="_blank" rel="noopener" style="color:#7dd3fc">${esc(S.config.testApiBase || '-')}</a>`;
+  const liveLink = `<a href="${esc(S.config.apiBase || '#')}" target="_blank" rel="noopener" style="color:#86efac">${esc(S.config.apiBase || '-')}</a>`;
+  $('deployUrls').innerHTML = dict.deployUrls(testLink, liveLink);
 
-  // Step 3: OTA
+  // OTA panel
   const pendingPublish = !!cur && cur.status === 'built' && lp && !lp.published && !lp.stopped;
-  $('badgeOta').textContent = S.stalePatch ? `P${lp.patch} 이후 변경 있음` : (S.canPatch ? 'OTA 가능' : (S.native.length ? '네이티브 변경으로 잠금' : (pendingPublish ? `P${lp.patch} 발행 대기` : '대기')));
+  $('badgeOta').textContent = S.stalePatch ? dict.badgeOtaStale(lp.patch) : (S.canPatch ? dict.badgeOtaReady : (S.native.length ? dict.badgeOtaLocked : (pendingPublish ? dict.badgeOtaPending(lp.patch) : dict.badgeOtaIdle)));
   $('patchNote').textContent = S.canPatch
-    ? `풀빌드 대비 ${S.changed.length}개 (${kb(S.changedBytes)}) · ${lp ? 'P' + lp.patch : '기준선'} 이후 내용 변경 ${S.sinceLast}개 (버전 표기 제외)`
-    : (S.reason || '바뀐 웹 파일이 없습니다.');
+    ? dict.patchNoteReady(S.changed.length, kb(S.changedBytes), lp ? 'P' + lp.patch : (LANG === 'ko' ? '기준선' : 'baseline'), S.sinceLast)
+    : (localizedReason || dict.noChangedWeb);
   $('btnPatch').disabled = !S.canPatch;
   renderChanged();
 
@@ -608,25 +1851,25 @@ function render() {
   $('emergency').parentElement.hidden = !!showStop;
   $('publishAuth').hidden = !!showStop;
   $('pubNote').innerHTML = S.stalePatch
-    ? `P${lp.patch}에 최근 웹 변경 ${S.sinceLast}건이 없습니다. 1단계 패치 만들기를 먼저 실행하세요.`
+    ? esc(dict.pubStale(lp.patch, S.sinceLast))
     : pendingPublish
-    ? `발행 대기: <b>P${lp.patch}</b> (${esc(lp.otaVersion)}). 라이브 배포가 끝났다면 아래 버튼으로 파일을 확인하고 발행하세요.`
-    : (lp ? `최신 패치 P${lp.patch} · ${lp.stopped ? '중지됨' : (lp.published ? '발행 완료' : '미발행')}` : '발행할 패치가 없습니다.');
+    ? dict.pubPending(lp.patch, esc(lp.otaVersion))
+    : (lp ? esc(dict.pubLatest(lp.patch, lp.stopped ? dict.stateStopped : (lp.published ? dict.statePublished : dict.stateUnpublished))) : esc(dict.pubNone));
 
-  // Step 4: Fullbuild & Rollback
-  $('badgeFull').textContent = candidate ? 'vc' + work.versionCode + ' 출시 준비' : (v.action === 'full' ? '권장됨' : '빌드 불필요');
+  // Fullbuild & Rollback
+  $('badgeFull').textContent = candidate ? dict.badgeFullPrep(work.versionCode) : (rawVerdict.action === 'full' ? dict.badgeFullRec : dict.badgeFullNone);
   if (!$('fName').value) $('fName').value = S.platform.versionName;
   if (!$('fCode').value) $('fCode').value = String(S.platform.versionCode);
 
   const t = $('target');
   const prev = t.value;
-  t.innerHTML = '<option value="base">풀빌드 내용 (APK와 같은 파일)</option>' + S.patches.map((p) => `<option value="${p.patch}">P${p.patch} (${esc(p.otaVersion)})</option>`).join('');
+  t.innerHTML = `<option value="base">${esc(dict.baseOption)}</option>` + S.patches.map((p) => `<option value="${p.patch}">P${p.patch} (${esc(p.otaVersion)})</option>`).join('');
   if (prev && [...t.options].some((o) => o.value === prev)) t.value = prev;
   if (cur && !released(cur.versionCode)) {
-    $('btnPatch').textContent = '출시 전 OTA 생성 잠금';
-    $('badgeOta').textContent = '출시 미확인';
-    $('btnPublish').textContent = '출시 전 발행 잠금';
-    $('pubNote').textContent = showStop ? '화면 상단에서 이 버전의 신규 다운로드를 중지할 수 있습니다.' : (active && !active.stopped ? '긴급 조치에서 중지할 수 있습니다.' : '현재 중지할 발행 기록이 없습니다.');
+    $('btnPatch').textContent = dict.btnPatchLocked;
+    $('badgeOta').textContent = dict.badgeUnconfirmed;
+    $('btnPublish').textContent = dict.btnPublishLocked;
+    $('pubNote').textContent = showStop ? dict.pubStopTop : (active && !active.stopped ? dict.pubStopEmerg : dict.pubStopNone);
   }
   $('btnRollback').disabled = !released(cur?.versionCode) || !cur || cur.status !== 'built';
 
@@ -635,41 +1878,57 @@ function render() {
 
 function renderHistoryTables() {
   if (!S) return;
+  const dict = T();
   const git = S.git || {};
   const pl = S.pipeline || { deploys: {}, events: [] };
-  renderPagedTable('timeline', pl.events || [], 4, '아직 대시보드 실행 기록이 없습니다', (e) =>
-    `<tr><td>${esc(when(e.at))}</td><td>${esc(EVENT_KO[e.type] || e.type)}</td><td><code>${esc(e.shortHash || '-')}</code></td><td>${esc(e.summary)}</td></tr>`);
-  renderPagedTable('gitLog', git.recentCommits || [], 3, '커밋 기록 없음', (c) =>
+  renderPagedTable('timeline', pl.events || [], 4, dict.emptyTimeline, (e) =>
+    `<tr><td>${esc(when(e.at))}</td><td>${esc(dict.eventMap[e.type] || e.type)}</td><td><code>${esc(e.shortHash || '-')}</code></td><td>${esc(e.summary)}</td></tr>`);
+  renderPagedTable('gitLog', git.recentCommits || [], 3, dict.emptyGitLog, (c) =>
     `<tr><td><code>${esc(c.short)}</code></td><td>${esc(when(c.date))}</td><td>${esc(c.subject)}</td></tr>`);
-  renderPagedTable('fulls', [...(S.fulls || [])].reverse(), 3, '없음', (f) =>
+  renderPagedTable('fulls', [...(S.fulls || [])].reverse(), 3, dict.none, (f) =>
     `<tr><td>${esc(f.versionName)}</td><td>${f.versionCode}</td><td>${esc(when(f.builtAt))}</td></tr>`);
-  renderPagedTable('patches', [...(S.patches || [])].reverse(), 3, '없음', (p) => {
-    const st = p.stopped ? '중지' : p.published ? `발행 ${esc(when(p.publishedAt))}` : '미발행';
-    const kind = p.kind === 'rollback' ? ` (되돌리기 ${esc(p.rollbackTo)})` : '';
-    return `<tr><td>P${p.patch}${kind}<br><span class="muted">${esc(p.otaVersion)}</span></td><td>${p.files}개 · ${kb(p.bytes || 0)}</td><td>${st}</td></tr>`;
+  renderPagedTable('patches', [...(S.patches || [])].reverse(), 3, dict.none, (p) => {
+    const st = p.stopped ? dict.stateStopped : p.published ? `${dict.statePublished} ${esc(when(p.publishedAt))}` : dict.stateUnpublished;
+    const kind = p.kind === 'rollback' ? dict.rollbackTag(esc(p.rollbackTo)) : '';
+    return `<tr><td>P${p.patch}${kind}<br><span class="muted">${esc(p.otaVersion)}</span></td><td>${esc(dict.filesCount(p.files))} · ${kb(p.bytes || 0)}</td><td>${st}</td></tr>`;
   });
 }
 
 function renderChanged() {
+  const dict = T();
   const q = $('filter').value.trim().toLowerCase();
   const rows = (S.changed || []).filter((c) => !q || c.name.toLowerCase().includes(q));
   const shown = rows.slice(0, 400);
   $('changed').innerHTML = shown.length
-    ? shown.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.kind)}</td><td>${kb(c.size)}</td></tr>`).join('')
-      + (rows.length > shown.length ? `<tr><td colspan="3" class="muted">... 외 ${rows.length - shown.length}개</td></tr>` : '')
-    : '<tr><td colspan="3" class="muted">바뀐 웹 파일이 없습니다</td></tr>';
+    ? shown.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(dict.kindMap[c.kind] || c.kind)}</td><td>${kb(c.size)}</td></tr>`).join('')
+      + (rows.length > shown.length ? `<tr><td colspan="3" class="muted">${esc(dict.moreRows(rows.length - shown.length))}</td></tr>` : '')
+    : `<tr><td colspan="3" class="muted">${esc(dict.emptyChanged)}</td></tr>`;
+}
+
+function renderJobBanner(j) {
+  if (!j) { $('jobInfo').textContent = ''; $('btnCancel').disabled = true; return; }
+  const dict = T();
+  if (j.name === 'verify-patch' && j.targetCode === S?.current?.versionCode) showPatchVerification(j);
+  const name = dict.jobNames[j.name] || j.name;
+  const st = dict.statusMap[j.status] || j.status;
+  const banner = $('jobBanner');
+  banner.hidden = j.status === 'ok';
+  banner.className = 'guide ' + (j.status === 'running' ? 'info' : 'warn');
+  banner.textContent = dict.jobBannerText(name, st);
+  $('jobInfo').textContent = `${name} · ${st}${j.code != null ? dict.jobInfoExit(j.code) : ''}`;
+  $('btnCancel').disabled = j.status !== 'running';
 }
 
 async function runJob(cmd, body, confirmText) {
   if (['patch','verify-patch','publish','stop','rollback'].includes(cmd)) {
     if (loadingTarget || !S?.current || Number($('otaCode').value) !== S.current.versionCode) {
-      showErr('OTA 대상 조회가 끝난 뒤 다시 실행하세요.');
+      showErr(T().errWaitTarget);
       return;
     }
     body.targetCode = S.current.versionCode;
     body.expectedPatch = lastPatch()?.patch || 0;
     const number = cmd === 'stop' ? S.activePatch?.patch : ['patch','rollback'].includes(cmd) ? S.nextPatch : body.expectedPatch;
-    if (confirmText) confirmText = `OTA 대상 · vc${body.targetCode} / P${number}\n${confirmText}`;
+    if (confirmText) confirmText = `OTA Target · vc${body.targetCode} / P${number}\n${confirmText}`;
   }
   if (confirmText && !window.confirm(confirmText)) return;
   return submitJob(cmd, body);
@@ -707,16 +1966,9 @@ async function pollJob() {
       since = r.total;
     }
     const j = r.job;
-    if (!j) { $('jobInfo').textContent = ''; $('btnCancel').disabled = true; return; }
-    if (j.name === 'verify-patch' && j.targetCode === S.current?.versionCode) showPatchVerification(j);
-    const name = ({ patch:'패치 생성', 'git-push':'Git 올리기', 'deploy-test':'테스트 배포', 'deploy-live':'라이브 배포',
-      'verify-patch':'라이브 OTA 파일 확인', publish:'패치 발행', stop:'발행 중지', full:'풀빌드', rollback:'되돌리기 패치', 'test-apk':'테스트 APK' })[j.name] || j.name;
-    const banner = $('jobBanner');
-    banner.hidden = j.status === 'ok';
-    banner.className = 'guide ' + (j.status === 'running' ? 'info' : 'warn');
-    banner.textContent = `${name} · ${STATUS_KO[j.status] || j.status} — 실행 로그 보기 ↓`;
-    $('jobInfo').textContent = `${name} · ${STATUS_KO[j.status] || j.status}${j.code != null ? ` (종료 ${j.code})` : ''}`;
-    $('btnCancel').disabled = j.status !== 'running';
+    lastJobObj = j;
+    renderJobBanner(j);
+    if (!j) return;
     if (j.status === 'running' && !polling) polling = setInterval(pollJob, 800);
     if (j.status !== 'running') {
       clearInterval(polling);
@@ -730,30 +1982,40 @@ async function pollJob() {
   }
 }
 
+$('langSelect').onchange = () => {
+  const next = $('langSelect').value;
+  LANG = SUPPORTED_LANGS.includes(next) ? next : 'en';
+  try { localStorage.setItem('rct_lang', LANG); } catch (e) { /* ignore */ }
+  applyStaticI18n();
+  if (S) render();
+  if (lastOps) renderOpsCheck(lastOps);
+  if (lastJobObj) renderJobBanner(lastJobObj);
+};
+
 $('refresh').onclick = () => { refresh(); runOpsCheck(); };
 $('btnOpsCheck').onclick = runOpsCheck;
 $('filter').oninput = renderChanged;
 $('btnCancel').onclick = async () => {
-  if (!window.confirm('실행 중인 작업을 취소할까요?')) return;
+  if (!window.confirm(T().confirmCancel)) return;
   await api('/api/cancel', { method: 'POST', body: '{}' });
 };
 
 $('btnGitPush').onclick = () => {
   const message = $('commitMsg').value.trim();
   const branch = S?.git?.branch || 'HEAD';
-  runJob('git-push', { message }, `precheck 검증 후 현재 브랜치(${branch})로 커밋 · 푸시할까요?`);
+  runJob('git-push', { message }, T().confirmGitPush(branch));
 };
-$('btnDeployTest').onclick = () => runJob('deploy-test', {}, 'precheck 검증 후 테스트 서버(test)에 배포할까요?');
-$('btnDeployLive').onclick = () => runJob('deploy-live', {}, '⚠️ 정말 [라이브 프로덕션 서버]에 정식 배포할까요?\n(precheck → Worker → Pages 라이브 배포)');
+$('btnDeployTest').onclick = () => runJob('deploy-test', {}, T().confirmDeployTest);
+$('btnDeployLive').onclick = () => runJob('deploy-live', {}, T().confirmDeployLive);
 $('btnSaveOutputDir').onclick = async () => {
   const outputDir = $('outputDirInput').value.trim();
-  if (!outputDir) { showErr('저장 폴더 경로를 입력하세요.'); return; }
+  if (!outputDir) { showErr(T().errEnterOutputDir); return; }
   try {
     showErr('');
     const r = await api('/api/output-dir', { method: 'POST', body: JSON.stringify({ outputDir }) });
     $('outputDirInput').value = r.resolvedOutputDir;
     $('outputDirStatus').textContent = r.resolvedOutputDir;
-    $('outputDirHint').innerHTML = `✅ 저장됨 — 풀빌드 APK·AAB: <code>${esc(r.resolvedOutputDir)}</code> · OTA 패치 사본: <code>${esc(r.resolvedOutputDir)}\\patches\\</code>`;
+    $('outputDirHint').innerHTML = T().outputDirHintSaved(esc(r.resolvedOutputDir));
     await refresh();
   } catch (e) { showErr(e.message); }
 };
@@ -764,55 +2026,56 @@ $('btnOpenOutputDir').onclick = async () => {
   } catch (e) { showErr(e.message); }
 };
 function extras() {
-  return [...$('extraCodes').querySelectorAll('input:checked')].map(input => {
+  return [...$('extraCodes').querySelectorAll('input:checked')].map((input) => {
     const targetCode = Number(input.value);
-    return { targetCode, expectedPatch: S.offers.find(o => o.versionCode === targetCode).latest };
+    return { targetCode, expectedPatch: S.offers.find((o) => o.versionCode === targetCode).latest };
   });
 }
 function updatePatchLabel() {
-  const labels = [`vc${S.current?.versionCode} P${S.nextPatch}`, ...extras().map(t => `vc${t.targetCode} P${S.offers.find(o => o.versionCode === t.targetCode).next}`)];
-  $('btnPatch').textContent = S.current ? labels.join(' + ') + ' 만들기' : '패치 만들기';
+  const labels = [`vc${S.current?.versionCode} P${S.nextPatch}`, ...extras().map((t) => `vc${t.targetCode} P${S.offers.find((o) => o.versionCode === t.targetCode).next}`)];
+  $('btnPatch').textContent = S.current ? T().btnPatchBuild(labels) : T().btnPatchDefault;
 }
 $('extraCodes').onchange = updatePatchLabel;
 $('btnPatch').onclick = () => {
   const additionalTargets = extras();
-  const more = additionalTargets.map(t => `추가 대상 · vc${t.targetCode} / P${S.offers.find(o => o.versionCode === t.targetCode).next}\n`).join('');
-  runJob('patch', { outputDir: $('outputDirInput').value.trim(), additionalTargets }, more + '로컬 패치만 생성할까요? 배포와 발행은 별도입니다.');
+  const more = additionalTargets.map((t) => `vc${t.targetCode} / P${S.offers.find((o) => o.versionCode === t.targetCode).next}\n`).join('');
+  runJob('patch', { outputDir: $('outputDirInput').value.trim(), additionalTargets }, T().confirmPatch(more));
 };
 $('btnVerifyPatch').onclick = () => runJob('verify-patch', {});
 $('btnPublish').onclick = () => {
   const adminKey = $('adminKey').value.trim();
-  if (!adminKey) { showErr('ADMIN_KEY를 입력하세요.'); return; }
-  runJob('publish', { adminKey }, '최신 OTA 패치를 라이브 앱에 발행할까요? (라이브 배포 완료 필수)');
+  if (!adminKey) { showErr(T().errEnterKey); return; }
+  runJob('publish', { adminKey }, T().confirmPublish);
 };
 $('btnStop').onclick = () => {
   const adminKey = $('adminKey').value.trim();
-  if (!adminKey) { showErr('ADMIN_KEY를 입력하세요.'); return; }
-  runJob('stop', { adminKey }, '선택한 버전의 새 다운로드만 중지할까요? 이미 받은 패치는 유지됩니다.');
+  if (!adminKey) { showErr(T().errEnterKey); return; }
+  runJob('stop', { adminKey }, T().confirmStop);
 };
 $('recordStore').onclick = () => {
   const { versionCode, builtAt } = S.working;
-  runJob('record-store', { versionCode, builtAt }, `vc${versionCode} 버전이 실제로 스토어에 출시됐나요? 확인하면 로컬 OTA 대상에 추가됩니다. 스토어 업로드나 OTA 발행은 실행되지 않습니다.`);
+  runJob('record-store', { versionCode, builtAt }, T().confirmRecordStore(versionCode));
 };
 $('btnFull').onclick = () => {
   const versionName = $('fName').value.trim();
   const versionCode = Number($('fCode').value);
   const outputDir = $('outputDirInput').value.trim();
-  if (S.storeCodes.includes(versionCode)) return showErr('이미 출시한 버전코드입니다. 새 버전코드를 입력하세요.');
-  const offer = S.offers.find(o => o.versionCode === versionCode);
-  const warning = offer?.patch ? `주의 · vc${versionCode} P${offer.patch} 발행 기록이 있습니다. 서버에서 활성 상태면 빌드를 시작하지 않습니다.\n\n` : '';
-  runJob('full', { versionName, versionCode, outputDir }, `${warning}v${versionName} (versionCode ${versionCode}) 라이브 APK + AAB 풀빌드를 시작할까요?\n저장 위치: ${outputDir || 'Build'}`);
+  if (S.storeCodes.includes(versionCode)) return showErr(T().errAlreadyReleased);
+  const offer = S.offers.find((o) => o.versionCode === versionCode);
+  const warning = offer?.patch ? `vc${versionCode} P${offer.patch} already published.\n\n` : '';
+  runJob('full', { versionName, versionCode, outputDir }, T().confirmFull(warning, versionName, versionCode, outputDir || 'Build'));
 };
 $('btnTestApk').onclick = () => {
   const outputDir = $('outputDirInput').value.trim();
-  const testHost = S?.config?.testApiBase || '테스트 서버';
-  runJob('test-apk', { outputDir }, `테스트 서버(${testHost})에 연결되는 QA용 APK를 빌드할까요?\n(라이브 기준선/AAB는 변경되지 않습니다)\n저장 위치: ${outputDir || 'Build'}`);
+  const testHost = S?.config?.testApiBase || 'Test Server';
+  runJob('test-apk', { outputDir }, T().confirmTestApk(testHost, outputDir || 'Build'));
 };
 $('btnRollback').onclick = () => {
   const target = $('target').value;
-  runJob('rollback', { target }, `대상(${target})으로 되돌리기 패치를 만들까요?`);
+  runJob('rollback', { target }, T().confirmRollback(target));
 };
 
+applyStaticI18n();
 refresh().then(() => { runOpsCheck(); pollJob(); });
 </script>
 </body>

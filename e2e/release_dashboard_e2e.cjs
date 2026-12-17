@@ -94,6 +94,7 @@ global.fetch = async (input) => {
   check(r.status === 401, 'the page needs the token in the URL', r.status);
   r = await request(P, 'GET', `/?t=${url.token}`);
   check(r.status === 200 && /릴리스 컨트롤 타워/.test(r.text) && /x-release-token/.test(r.text), 'the page loads with the token');
+  check(r.status === 200 && ['en', 'ko', 'ja', 'zh-CN', 'zh-TW'].every((l) => r.text.includes(`value="${l}"`)), 'the dashboard includes 5-language selector (EN/KO/JA/zh-CN/zh-TW)');
   r = await request(P, 'GET', `/?t=${url.token}`, { headers: { host: 'evil.example.com' } });
   check(r.status === 403, 'a foreign Host header is refused', r.status);
   r = await request(P, 'GET', `/?t=${url.token}`, { headers: { origin: 'http://evil.example.com' } });
