@@ -169,6 +169,15 @@ node tools/release.cjs history
 
 ---
 
+## Documentation & Community
+
+- **OTA Backend Contract**: [`docs/OTA_SERVER_CONTRACT.md`](docs/OTA_SERVER_CONTRACT.md)
+- **Contributing Guide**: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- **Security Policy**: [`SECURITY.md`](SECURITY.md)
+- **Maintainer**: ddasub (yglelele / [@take666](https://github.com/take666))
+
+---
+
 ## License
 
 [MIT](LICENSE) © 2026 ddasub (yglelele)
