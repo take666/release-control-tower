@@ -2,7 +2,16 @@
   "name": "release-control-tower",
   "version": "1.0.0",
   "description": "Zero-dependency local web control tower for Git, Cloudflare Pages, Capacitor Android builds, and multi-version Web OTA patching & rollback.",
+  "author": "ddasub (yglelele)",
   "license": "MIT",
+  "homepage": "https://github.com/take666/release-control-tower#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/take666/release-control-tower.git"
+  },
+  "bugs": {
+    "url": "https://github.com/take666/release-control-tower/issues"
+  },
   "engines": {
     "node": ">=18.0.0"
   },

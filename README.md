@@ -169,4 +169,4 @@ node tools/release.cjs history
 
 ## License
 
-[MIT](LICENSE) © 2026 take666
+[MIT](LICENSE) © 2026 ddasub (yglelele)
