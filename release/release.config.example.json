@@ -1,0 +1,35 @@
+{
+  "appTitle": "MyApp",
+  "displayName": "My Capacitor App",
+  "packageId": "com.example.myapp",
+  "repository": "https://github.com/your-org/your-app",
+  "apiBase": "https://my-app.pages.dev",
+  "testApiBase": "https://test.my-app.pages.dev",
+  "fileBase": "https://my-app.pages.dev/ota/",
+  "opsHubUrl": "",
+  "upload": "pages",
+  "outputDir": "Build",
+  "adminKeyEnv": "RELEASE_ADMIN_KEY",
+  "deploy": {
+    "pagesProject": "my-app",
+    "webDir": "dist",
+    "testBranch": "test",
+    "liveBranch": "main",
+    "workerConfig": "",
+    "excludeFromPages": ["server.py", "test_harness.js", "__pycache__", ".wrangler"]
+  },
+  "commands": {
+    "build": "npm run build",
+    "precheck": "",
+    "syncVersion": ""
+  },
+  "buildInfo": {
+    "path": "",
+    "globalVar": "APP_BUILD"
+  },
+  "opsCheck": {
+    "sheetId": "",
+    "tables": [],
+    "internalDocPaths": []
+  }
+}

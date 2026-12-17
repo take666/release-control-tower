@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>릴리스 컨트롤 타워</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 "Malgun Gothic", "맑은 고딕", system-ui, sans-serif; background: #09101d; color: #e2e8f0; }
+  header { padding: 14px 20px; border-bottom: 1px solid #1e293b; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #0d1628; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: #94a3b8; font-size: 12px; }
+  main { padding: 16px 20px 44px; display: grid; gap: 16px; max-width: 1320px; margin: 0 auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .card, .panel { background: #111a2e; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; }
+  .card .label { color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; }
+  .card .value { font-size: 15px; font-weight: 700; margin-top: 3px; word-break: break-word; }
+  .card .meta { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+  .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .panel h2 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .panel.highlight { border-color: #0284c7; box-shadow: 0 0 0 1px rgba(2,132,199,0.25); }
+  .panel.highlight-warn { border-color: #d97706; box-shadow: 0 0 0 1px rgba(217,119,6,0.25); }
+  .note { color: #94a3b8; font-size: 12px; margin: 0 0 8px; }
+  .warn { background: #422006; border: 1px solid #a16207; color: #fde68a; border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+  .err { background: #450a0a; border: 1px solid #b91c1c; color: #fecaca; border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; }
+  .guide { border-radius: 12px; padding: 14px 16px; border: 1px solid #1e3a5f; background: #0f1b33; }
+  .guide.ota { border-color: #0284c7; background: #082f49; color: #e0f2fe; }
+  .guide.full, .guide.warn { border-color: #d97706; background: #451a03; color: #fef3c7; }
+  .guide.info { border-color: #6366f1; background: #1e1b4b; color: #e0e7ff; }
+  .guide.done { border-color: #16a34a; background: #052e16; color: #dcfce7; }
+  .guide-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,0.14); }
+  .pill.ok { background: rgba(22,163,74,0.28); color: #86efac; }
+  .pill.info { background: #12334a; color: #bae6fd; }
+  .pill.warn { background: rgba(217,119,6,0.3); color: #fde68a; }
+  .pill.err { background: rgba(220,38,38,0.3); color: #fecaca; }
+  #verifyPatchStatus[hidden] { display: none; }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .step-chip { padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 700; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.16); }
+  label { display: block; margin: 8px 0 4px; color: #cbd5e1; font-size: 12px; }
+  input, select { width: 100%; padding: 7px 9px; background: #09101d; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; font: inherit; }
+  button, a.btn-link { padding: 7px 13px; border-radius: 7px; border: 1px solid #0284c7; background: #0369a1; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+  button.secondary, a.btn-link.secondary { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+  button.success { background: #15803d; border-color: #16a34a; }
+  button.warning { background: #b45309; border-color: #d97706; }
+  button.danger { background: #7f1d1d; border-color: #b91c1c; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+  th { color: #94a3b8; font-weight: 600; }
+  .scroll { max-height: 220px; overflow: auto; border: 1px solid #1e293b; border-radius: 6px; margin-top: 8px; }
+  .table-box { border: 1px solid #1e293b; border-radius: 6px; margin-top: 8px; overflow-x: auto; }
+  .pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; font-size: 12px; color: #94a3b8; }
+  .pager button { padding: 4px 10px; font-size: 12px; margin: 0; }
+  pre { background: #050b16; border: 1px solid #1e293b; border-radius: 8px; padding: 10px; height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-all; font-size: 12px; margin: 8px 0 0; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
+  .ops-box { background: #0b1324; border: 1px solid #1e293b; border-radius: 8px; padding: 10px; font-size: 12px; }
+  .ops-detail { margin-top: 4px; color: #94a3b8; }
+  .ops-keys { margin-top: 8px; color: #cbd5e1; }
+  .ops-keys summary { cursor: pointer; }
+  .ops-keys ul { margin: 4px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+  .muted { color: #64748b; }
+  .area-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .area-chip { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #1e293b; color: #cbd5e1; }
+  .area-chip.native { background: #7c2d12; color: #fed7aa; }
+  .area-chip.web { background: #0c4a6e; color: #bae6fd; }
+  .area-chip.server { background: #312e81; color: #c7d2fe; }
+  .area-chip.data { background: #14532d; color: #bbf7d0; }
+  #panelOta table { table-layout: fixed; width: 100%; }
+  #panelOta th:first-child, #panelOta td:first-child { overflow-wrap: anywhere; white-space: normal; }
+  #panelOta th:nth-child(2), #panelOta td:nth-child(2) { width: 52px; white-space: nowrap; }
+  #panelOta th:last-child, #panelOta td:last-child { width: 85px; white-space: nowrap; }
+  #otaSummary { color: #93c5fd; }
+  #flow { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #flow > div, main > * { min-width: 0; }
+  summary { cursor:pointer; color:#bae6fd; font-weight:600; }
+  .panel details { margin-top:10px; font-size:13px; }
+  #extraCodes input { width:auto; accent-color:#38bdf8; }
+  #extraCodes label { margin:0; padding:5px; background:#09101d; border-radius:6px; }
+  @media (max-width:800px) { #flow, .panels { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="pageTitle">릴리스 컨트롤 타워</h1>
+  <span class="sub" id="ver"></span>
+  <span style="flex:1"></span>
+  <a class="btn-link secondary" id="linkOpsHub" href="#" target="_blank" rel="noopener" style="display:none">OPS Hub ↗</a>
+  <a class="btn-link secondary" id="linkSheet" href="#" target="_blank" rel="noopener" style="display:none">구글 시트 ↗</a>
+  <button class="secondary" id="refresh">🔄 새로고침</button>
+</header>
+
+<main>
+  <div id="err" class="err" hidden></div>
+
+  <!-- 자동 판결 배너 -->
+  <section class="guide info" id="releaseSplit"></section>
+  <section id="guideBox" class="guide">상태를 분석하는 중...</section>
+  <a id="jobBanner" href="#logPanel" class="guide info" hidden></a>
+  <div id="reason" class="warn" hidden></div>
+
+  <section class="panels" id="flow">
+    <div class="panel" id="panelOta">
+      <h2><span>1. OTA 패치 만들기</span><span class="pill" id="badgeOta">-</span></h2>
+      <label for="otaCode">OTA 대상 · 미출시 버전은 조회와 중지만 가능</label>
+      <select id="otaCode" disabled></select>
+      <p class="note" id="otaSummary" aria-live="polite"></p>
+      <p class="note" id="patchNote">네이티브 변경이 없을 때 바뀐 웹 파일만 앱으로 자동 패치합니다.</p>
+      <details><summary>변경 파일 보기</summary>
+      <label for="filter">파일 찾기</label>
+      <input id="filter" placeholder="예: js/ui">
+      <div class="scroll"><table><thead><tr><th>파일</th><th>종류</th><th>크기</th></tr></thead><tbody id="changed"></tbody></table></div>
+      </details>
+      <details id="moreTargets"><summary>다른 버전도 함께 만들기</summary>
+        <div id="extraCodes" class="btn-row"></div>
+        <p class="note">기본 대상부터 차례로 생성하며 실패하면 멈춥니다. 이미 만든 패치는 유지됩니다.</p>
+      </details>
+      <div class="btn-row">
+        <button id="btnPatch">📦 1) 패치 만들기</button>
+      </div>
+    </div>
+    <div class="panel" id="panelGit">
+      <h2><span>2. Git 올리기 (커밋 · 푸시)</span><span class="pill" id="badgeGit">-</span></h2>
+      <p class="note">누적된 변경을 <code>precheck</code> 검증 후 현재 브랜치로 커밋·푸시하고 히스토리에 기록합니다.</p>
+      <div class="area-chips" id="areaChips"></div>
+      <label for="commitMsg">커밋 메시지 (비우면 날짜·시각 자동 입력)</label>
+      <input id="commitMsg" placeholder="예: 로그인·광고 연동 및 버그 수정">
+      <div class="btn-row">
+        <button id="btnGitPush">⬆️ precheck + Git 올리기</button>
+      </div>
+      <details><summary>Git 변경 파일 보기</summary><div class="scroll"><table><thead><tr><th>상태</th><th>변경 파일 (작업 폴더)</th></tr></thead><tbody id="dirtyTable"></tbody></table></div></details>
+    </div>
+
+    <div class="panel" id="panelDeploy">
+      <h2><span>3. 서버 배포 (테스트 → 라이브)</span><span class="pill" id="badgeDeploy">-</span></h2>
+      <p class="note"><code>precheck</code> → Worker(설정 시) → Cloudflare Pages 배포 후 서버 포인터와 히스토리를 기록합니다. <b>테스트에서 확인한 후 라이브에 배포하세요.</b></p>
+      <div class="btn-row">
+        <button class="secondary" id="btnDeployTest">🧪 테스트 서버 배포</button>
+        <button class="success" id="btnDeployLive">🚀 라이브 서버 배포</button>
+      </div>
+      <div class="note" style="margin-top:10px" id="deployUrls"></div>
+    </div>
+
+    <div class="panel" id="panelPublish">
+      <h2>4. 라이브 파일 확인 및 발행</h2>
+      <div id="pendingCodes" class="btn-row"></div>
+      <p class="note" id="pubNote">패치 생성 + 라이브 배포 완료 후 발행하세요.</p>
+      <div class="btn-row">
+        <button class="secondary" id="btnVerifyPatch" disabled>라이브 OTA 파일 확인</button>
+        <span class="pill" id="verifyPatchStatus" role="status" hidden></span>
+      </div>
+      <div id="publishAuth"><div id="authFields">
+        <label for="adminKey">ADMIN_KEY (메모리에서만 1회 사용, 저장 안 함)</label>
+        <input id="adminKey" type="password" autocomplete="off">
+      </div></div>
+      <div class="btn-row">
+        <button class="success" id="btnPublish">📣 2) 최신 패치 발행</button>
+
+      </div>
+    </div>
+
+  </section>
+  <section class="panel" id="logPanel">
+    <h2>
+      <span>🖥️ 실행 로그 <span class="muted" id="jobInfo"></span></span>
+      <button id="btnCancel" class="danger" disabled>실행 중인 작업 취소</button>
+    </h2>
+    <pre id="log"></pre>
+  </section>
+  <section class="panels">
+    <div class="panel" id="panelFull">
+      <h2><span>스토어용 풀빌드 · 테스트 APK</span><span class="pill" id="badgeFull">-</span></h2>
+      <p class="note" id="storeNote"></p>
+      <button class="secondary" id="recordStore" hidden>스토어 출시 완료 기록</button>
+      <p class="note"><b>네이티브 변경</b>이 있거나 Play Console <code>versionCode</code>를 올릴 때만 실행합니다. 결과는 설정된 출력 폴더에 날짜·시각·버전코드명으로 저장됩니다.</p>
+      <div class="row">
+        <div><label for="fName">versionName</label><input id="fName" placeholder="1.0.6"></div>
+        <div><label for="fCode">versionCode</label><input id="fCode" type="number" min="1"></div>
+      </div>
+      <div class="btn-row">
+        <button class="warning" id="btnFull">🏗️ 라이브 풀빌드 (APK + AAB)</button>
+        <button id="btnTestApk" class="secondary">🧪 테스트 서버용 APK 빌드</button>
+      </div>
+    </div>
+    <details class="panel"><summary id="emergency">긴급 조치</summary>
+      <div id="stopHome">
+        <p class="note">중지하려면 4단계에 ADMIN_KEY를 입력하세요. 이미 받은 패치는 유지됩니다.</p>
+        <button class="danger" style="margin-top:8px" id="btnStop" disabled>🛑 패치 중지</button>
+      </div>
+      <hr style="border:0;border-top:1px solid #1e293b;margin:14px 0">
+      <h2 style="font-size:14px">긴급 되돌리기 (OTA 롤백)</h2>
+      <label for="target">되돌릴 내용</label>
+      <select id="target"></select>
+      <div class="btn-row">
+        <button id="btnRollback" class="secondary">↩️ 되돌리기 패치 만들기</button>
+      </div>
+    </details>
+  </section>
+  <!-- 환경별 현재 위치 -->
+  <section class="cards">
+    <div class="card">
+      <div class="label">Git 브랜치 · 작업</div>
+      <div class="value" id="cGit">-</div>
+      <div class="meta" id="cGitMeta">-</div>
+    </div>
+    <div class="card">
+      <div class="label">테스트 서버</div>
+      <div class="value" id="cTest">-</div>
+      <div class="meta" id="cTestMeta">-</div>
+    </div>
+    <div class="card">
+      <div class="label">라이브 서버</div>
+      <div class="value" id="cLive">-</div>
+      <div class="meta" id="cLiveMeta">-</div>
+    </div>
+    <div class="card">
+      <div class="label">풀빌드 · 네이티브</div>
+      <div class="value" id="cFull">-</div>
+      <div class="meta" id="cNative">-</div>
+    </div>
+    <div class="card">
+      <div class="label">OTA 웹 패치</div>
+      <div class="value" id="cPatch">-</div>
+      <div class="meta" id="cPatchMeta">-</div>
+    </div>
+  </section>
+
+  <!-- OPS 시트 · 서버 동기화 점검 -->
+  <section class="panel" id="opsPanel">
+    <h2>
+      <span>📋 OPS 시트 · 서버 동기화 실시간 점검</span>
+      <button class="secondary" id="btnOpsCheck">🔍 지금 점검</button>
+    </h2>
+    <div id="opsSummary" class="note" aria-live="polite">점검 중...</div>
+    <div class="ops-grid" id="opsGrid"></div>
+  </section>
+
+  <!-- 풀빌드 · 패치 출력 저장 경로 -->
+  <section class="panel" id="outputDirPanel">
+    <h2>
+      <span>📁 풀빌드(APK·AAB) · 패치 파일 저장 폴더</span>
+      <span class="pill" id="outputDirStatus">기본: Build</span>
+    </h2>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <input id="outputDirInput" style="flex:1; min-width:260px;" placeholder="예: Build 또는 D:\Releases">
+      <button class="secondary" id="btnSaveOutputDir">💾 경로 저장</button>
+      <button class="secondary" id="btnOpenOutputDir">📂 폴더 열기</button>
+    </div>
+    <div class="note" id="outputDirHint" style="margin-top:6px;">풀빌드 APK/AAB는 이 폴더에, OTA 패치 사본은 <code>&lt;폴더&gt;\patches\</code>에 저장됩니다.</div>
+  </section>
+
+  <!-- 5단계 순차 실행 파이프라인 -->
+
+
+  <!-- 작업 로그 -->
+
+
+  <!-- 통합 히스토리 & Git 커밋 타임라인 -->
+  <section class="panels">
+    <div class="panel">
+      <h2>📜 파이프라인 실행 히스토리</h2>
+      <div class="table-box"><table><thead><tr><th>시각</th><th>단계</th><th>커밋</th><th>내용</th></tr></thead><tbody id="timeline"></tbody></table></div>
+      <div class="pager" id="pager-timeline"></div>
+    </div>
+    <div class="panel">
+      <h2>🌿 최근 Git 커밋 (브랜치)</h2>
+      <div class="table-box"><table><thead><tr><th>커밋</th><th>시각</th><th>메시지</th></tr></thead><tbody id="gitLog"></tbody></table></div>
+      <div class="pager" id="pager-gitLog"></div>
+    </div>
+  </section>
+
+  <section class="panels">
+    <div class="panel">
+      <h2>🏗️ 풀빌드 기록</h2>
+      <div class="table-box"><table><thead><tr><th>버전</th><th>versionCode</th><th>만든 때</th></tr></thead><tbody id="fulls"></tbody></table></div>
+      <div class="pager" id="pager-fulls"></div>
+    </div>
+    <div class="panel">
+      <h2 id="otaHistoryTitle">📦 OTA 패치 기록</h2>
+      <div class="table-box"><table><thead><tr><th>패치</th><th>파일</th><th>상태</th></tr></thead><tbody id="patches"></tbody></table></div>
+      <div class="pager" id="pager-patches"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const TOKEN = new URLSearchParams(location.search).get('t') || '';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024).toFixed(1) + ' KB');
+const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR') : '-');
+const STATUS_KO = { running: '실행 중', ok: '완료', fail: '실패', cancelled: '취소됨' };
+const EVENT_KO = {
+  git_push: '⬆️ Git 올리기',
+  deploy_test: '🧪 테스트 배포',
+  deploy_live: '🚀 라이브 배포',
+  patch: '📦 OTA 패치',
+  publish: '📣 OTA 발행',
+  stop: '🛑 OTA 중지',
+  rollback: '↩️ 롤백 패치',
+  full: '🏗️ 풀빌드',
+  test_apk: '🧪 테스트 APK',
+};
+
+let S = null;
+let since = 0;
+let polling = null;
+const PAGE_SIZE = 8;
+const pageState = { timeline: 1, gitLog: 1, fulls: 1, patches: 1 };
+
+function renderPagedTable(key, rows, cols, emptyText, rowHtmlFn) {
+  const tbody = $(key);
+  const pager = $(`pager-${key}`);
+  const total = rows.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (pageState[key] > totalPages) pageState[key] = totalPages;
+  if (pageState[key] < 1) pageState[key] = 1;
+  const page = pageState[key];
+  const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  tbody.innerHTML = slice.length
+    ? slice.map(rowHtmlFn).join('')
+    : `<tr><td colspan="${cols}" class="muted">${esc(emptyText)}</td></tr>`;
+  if (!pager) return;
+  if (totalPages <= 1) {
+    pager.innerHTML = total ? `<span class="muted">총 ${total}건</span>` : '';
+    return;
+  }
+  pager.innerHTML = `
+    <span class="muted">총 ${total}건 · ${page} / ${totalPages} 페이지</span>
+    <button class="secondary" data-pg-key="${key}" data-pg-dir="-1" ${page <= 1 ? 'disabled' : ''}>◀ 이전</button>
+    <button class="secondary" data-pg-key="${key}" data-pg-dir="1" ${page >= totalPages ? 'disabled' : ''}>다음 ▶</button>
+  `;
+  pager.querySelectorAll('button[data-pg-key]').forEach((btn) => {
+    btn.onclick = () => {
+      pageState[key] += Number(btn.getAttribute('data-pg-dir'));
+      renderHistoryTables();
+    };
+  });
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'x-release-token': TOKEN, 'content-type': 'application/json' } });
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* not json */ }
+  if (!res.ok || !data) throw new Error((data && data.error) || `요청 실패 (${res.status})`);
+  return data;
+}
+function showErr(msg) { const e = $('err'); e.textContent = msg; e.hidden = !msg; }
+function showPatchVerification(job) {
+  const badge = $('verifyPatchStatus');
+  const label = { running: '라이브 파일 확인 중', ok: '라이브 파일 일치', fail: '확인 실패 · 작업 로그 참조', cancelled: '파일 확인 취소' }[job?.status];
+  badge.hidden = !label;
+  badge.textContent = label || '';
+  badge.className = `pill${job?.status === 'ok' ? ' ok' : (job?.status === 'fail' ? ' err' : '')}`;
+  badge.dataset.version = label ? (lastPatch()?.otaVersion || '') : '';
+}
+function lastFull() { return S && S.fulls.length ? S.fulls[S.fulls.length - 1] : null; }
+function lastPatch() { return S && S.patches.length ? S.patches[S.patches.length - 1] : null; }
+
+let loadingTarget = false;
+async function refresh(code = $('otaCode').value) {
+  if (loadingTarget) return;
+  loadingTarget = true;
+  $('otaCode').disabled = true;
+  try {
+    const r = await api('/api/status' + (code ? '?targetCode=' + encodeURIComponent(code) : ''));
+    if (!r.ok) throw new Error(r.error);
+    showErr('');
+    S = r.data;
+    render();
+  } catch (e) {
+    $('otaCode').value = S?.current?.versionCode || '';
+    showErr(e.message);
+  } finally {
+    loadingTarget = false;
+    $('otaCode').disabled = !S?.fulls?.length;
+  }
+}
+$('otaCode').onchange = () => {
+  $('adminKey').value = '';
+  $('target').value = 'base';
+  $('filter').value = '';
+  pageState.patches = 1;
+  showPatchVerification(null);
+  return refresh();
+};
+
+async function runOpsCheck() {
+  $('opsSummary').textContent = '구글 시트 및 테스트·라이브 서버를 점검 중...';
+  $('btnOpsCheck').disabled = true;
+  try {
+    const r = await api('/api/ops-check');
+    if (r.sheetUrl) { $('linkSheet').href = r.sheetUrl; $('linkSheet').style.display = ''; }
+    if (r.opsHubUrl) { $('linkOpsHub').href = r.opsHubUrl; $('linkOpsHub').style.display = ''; }
+
+    const warnHtml = r.warnings?.length
+      ? `<div class="warn" style="margin-bottom:8px">⚠️ 확인 필요 (${r.warnings.length}건)<br>${r.warnings.map((w) => '• ' + esc(w)).join('<br>')}</div>`
+      : '';
+    const notesHtml = (r.notices || []).map((note) => `<span class="pill info">${esc(note)}</span>`).join(' ');
+    const statusHtml = warnHtml || notesHtml ? `${warnHtml}${notesHtml}` : '<span class="pill ok">✓ 시트 · 서버 · 내부문서 모두 정상</span>';
+    $('opsSummary').innerHTML = `${statusHtml} <span class="ops-detail">(${esc(when(r.checkedAt))})</span>`;
+
+    const boxes = [];
+    for (const t of (r.tables || [])) {
+      const awaitingSync = t.sheetOnly || t.syncPending;
+      const label = t.error ? '조회 실패' : (awaitingSync ? '시트 반영 대기' : (t.ok ? '일치' : '불일치'));
+      const detail = t.error ? esc(t.error)
+        : t.syncPending ? `마스터 시트에 추가한 뒤 OPS에서 적용하면 라이브에 ${t.missingInLive}건 반영됩니다.`
+        : t.sheetOnly ? '라이브에 적용된 번역을 마스터 시트에 추가하면 동기화가 완료됩니다.'
+        : t.publishPending ? `OPS에서 시트를 불러와 적용하면 라이브에 ${t.sheetLiveDiff}건 반영됩니다.`
+        : t.sheetLiveDiff > 0 ? `라이브 게시본과 ${t.sheetLiveDiff}행 차이`
+        : t.sheetLiveDiff === 0 ? '시트에 있는 번역은 라이브 게시본과 일치합니다.' : '';
+      const keys = t.missingKeys?.length
+        ? `<details class="ops-keys"><summary>시트에 추가할 키 ${t.missingKeys.length}건</summary><ul>${t.missingKeys.map((key) => `<li><code>${esc(key)}</code></li>`).join('')}</ul></details>` : '';
+      boxes.push(`<div class="ops-box"><div><b>시트: ${esc(t.tab)}</b> <span class="pill ${awaitingSync ? 'info' : (t.ok ? 'ok' : 'warn')}">${label}</span></div><div class="ops-detail">시트 ${t.sheetRows ?? '?'}행 / 로컬 ${t.localRows}행</div>${detail ? `<div class="ops-detail">${detail}</div>` : ''}${keys}</div>`);
+    }
+    if (r.servers?.test) {
+      const ts = r.servers.test;
+      boxes.push(`<div class="ops-box"><div><b>테스트 /api/content</b> <span class="pill ${ts.ok ? 'ok' : 'err'}">${ts.ok ? `v${ts.version}` : '오류'}</span></div><div class="muted" style="margin-top:4px">${ts.ok ? `번역 ${ts.translations}건` : esc(ts.error)}</div></div>`);
+    }
+    if (r.servers?.live) {
+      const ls = r.servers.live;
+      const allSheetsMatch = (r.tables || []).every((t) => t.ok);
+      const liveMatchesSheet = !(r.tables || []).some((t) => t.sheetLiveDiff > 0);
+      const translations = (r.tables || []).find((t) => t.tab === 'translations');
+      const pendingTranslationCount = translations?.publishPending ? translations.sheetLiveDiff
+        : (translations?.syncPending ? translations.missingInLive : 0);
+      const liveOk = ls.ok && (ls.version > 0 ? liveMatchesSheet : allSheetsMatch);
+      const liveDesc = !ls.ok
+        ? esc(ls.error)
+        : (ls.version > 0 ? `OPS 게시본 적용 · 번역 ${ls.translations}건${liveMatchesSheet || pendingTranslationCount ? '' : ' · 마스터 시트와 차이 있음'}` : (allSheetsMatch ? '코드 기본값 사용 중 (시트 키 일치)' : '코드 기본값 사용 중 · 마스터 시트와 키 차이 있음'));
+      boxes.push(`<div class="ops-box"><div><b>라이브 /api/content</b> <span class="pill ${pendingTranslationCount ? 'info' : (liveOk ? 'ok' : 'warn')}">${ls.ok ? (ls.version > 0 ? `v${ls.version}` : 'v0 기본값') : '오류'}</span></div><div class="ops-detail">${liveDesc}</div>${pendingTranslationCount ? `<div class="ops-detail">추가 번역 ${pendingTranslationCount}건 적용 대기</div>` : ''}</div>`);
+    }
+    if (r.internalDocs?.length) {
+      const pending = r.internalDocs.filter((d) => !d.ok);
+      boxes.push(`<div class="ops-box"><div><b>라이브 내부 문서 보호</b> <span class="pill ${pending.length === 0 ? 'ok' : 'err'}">${pending.length === 0 ? '노출 없음' : `${pending.length}건 확인 필요`}</span></div><div class="muted" style="margin-top:4px">${pending.length === 0 ? `${r.internalDocs.length}개 경로에서 문서가 반환되지 않음` : pending.map((d) => `${esc(d.path)}(${esc(d.status)})`).join(', ')}</div></div>`);
+    }
+    $('opsGrid').innerHTML = boxes.join('');
+  } catch (e) {
+    $('opsSummary').innerHTML = `<span class="pill err">점검 실패</span> ${esc(e.message)}`;
+  } finally {
+    $('btnOpsCheck').disabled = false;
+  }
+}
+
+function render() {
+  const cur = S.current;
+  const released = code => S.storeCodes.includes(code);
+  const work = S.working;
+  const candidate = work && !released(work.versionCode);
+  const conflict = candidate && S.offers.find(o => o.versionCode === work.versionCode)?.patch;
+  $('releaseSplit').textContent = '스토어 출시 확인 · ' + (S.storeCodes.map(c => 'vc'+c).join(', ') || '없음') +
+    (candidate ? '   /   vc' + work.versionCode + ' · 출시 미확인, 수정 사항은 풀빌드에 포함' : '') +
+    (conflict ? '   /   재빌드 주의 · vc' + work.versionCode + ' P' + conflict + ' 발행 기록 있음. 서버에서 활성 상태면 재빌드가 차단됩니다.' : '');
+  $('releaseSplit').className = 'guide ' + (conflict ? 'warn' : 'info');
+  if (conflict) {
+    const offer = S.offers.find(o => o.versionCode === work.versionCode);
+    const target = `vc${offer.versionCode} P${offer.patch}`;
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    row.innerHTML = '<input id="candidateKey" type="password" autocomplete="off" style="flex:1 1 190px;max-width:320px" placeholder="중지용 ADMIN_KEY"><button class="danger" id="candidateStop"></button>';
+    $('releaseSplit').append(row);
+    const key = $('candidateKey'), stop = $('candidateStop');
+    key.setAttribute('aria-label', target + ' 중지용 ADMIN_KEY');
+    stop.textContent = target + ' 중지';
+    stop.onclick = async () => {
+      if (loadingTarget || !stop.isConnected) return;
+      const adminKey = key.value.trim();
+      if (!adminKey) { showErr(target + ' 중지용 ADMIN_KEY를 입력하세요.'); key.focus(); return; }
+      if (!window.confirm(target + ' 신규 다운로드만 중지할까요? 이미 받은 패치와 다른 버전은 유지됩니다.')) return;
+      stop.disabled = true;
+      key.value = '';
+      // The conflict belongs to the working build, independent of the OTA selector.
+      const started = await submitJob('stop', { adminKey, targetCode: offer.versionCode, expectedPatch: offer.latest });
+      if (!started) stop.disabled = false;
+    };
+  }
+  $('storeNote').textContent = candidate ? 'vc' + work.versionCode + ' · 실제 스토어 출시 후에만 아래 버튼으로 OTA 대상을 추가하세요.' : '풀빌드만으로 OTA 대상이 바뀌지 않습니다.';
+  $('recordStore').hidden = !candidate || work.status !== 'built';
+  $('recordStore').textContent = 'vc' + work?.versionCode + ' 스토어 출시 완료 기록';
+  const git = S.git || {};
+  const pl = S.pipeline || { deploys: {}, events: [] };
+  const v = S.verdict || { level: 'info', badge: '-', title: '-', detail: '', steps: [] };
+
+  $('pageTitle').textContent = `${S.config.appTitle || 'App'} · 릴리스 컨트롤 타워`;
+  $('ver').textContent = `v${S.platform.versionName} (vc${S.platform.versionCode}) · ${S.config.packageId}`;
+  if (S.config.opsHubUrl) { $('linkOpsHub').href = S.config.opsHubUrl; $('linkOpsHub').style.display = ''; }
+  else { $('linkOpsHub').style.display = 'none'; }
+  if (S.config.resolvedOutputDir) {
+    if (!$('outputDirInput').value) $('outputDirInput').value = S.config.resolvedOutputDir;
+    $('outputDirStatus').textContent = S.config.resolvedOutputDir;
+    $('outputDirHint').innerHTML = `풀빌드 APK·AAB: <code>${esc(S.config.resolvedOutputDir)}</code> · OTA 패치 사본: <code>${esc(S.config.resolvedOutputDir)}\\patches\\</code>`;
+  }
+
+  const split = cur && cur.versionCode !== work?.versionCode;
+  if (split && released(cur.versionCode) && v.action === 'ota' && !S.stalePatch) {
+    v.title = `vc${cur.versionCode} 사용자용 OTA · 다음 P${S.nextPatch}`;
+    v.badge = '출시 버전 수정';
+    v.detail = `이 패치는 vc${cur.versionCode} 기기에만 적용됩니다. vc${work.versionCode} 풀빌드 파일은 바뀌지 않습니다.`;
+  }
+  // 자동 판결 배너
+  const gb = $('guideBox');
+  gb.className = `guide ${v.level || 'info'}`;
+  gb.innerHTML = `
+    <div class="guide-top">
+      <span class="pill">${esc(v.badge)}</span>
+      <strong style="font-size:15px">${esc(v.title)}</strong>
+    </div>
+    <div style="font-size:13px;opacity:0.92">${esc(v.detail)}</div>
+    ${v.steps && v.steps.length ? `<div class="steps">${v.steps.map((s) => `<span class="step-chip">${esc(s)}</span>`).join('')}</div>` : ''}
+  `;
+
+  // 상단 5개 환경 카드
+  $('cGit').textContent = `${git.branch || '-'} · #${git.shortHash || '-'}`;
+  $('cGitMeta').textContent = `미커밋 ${git.dirtyCount || 0}건 · 미푸시 ${git.unpushed || 0}건`;
+
+  const dt = pl.deploys?.test;
+  $('cTest').textContent = dt ? `#${dt.shortHash}` : '기록 없음';
+  $('cTestMeta').textContent = dt ? `${when(dt.at)}${git.aheadOfTest > 0 ? ` · ${git.aheadOfTest}커밋 뒤처짐` : ' · 최신'}` : '대시보드 배포 기록 없음';
+
+  const dl = pl.deploys?.live;
+  $('cLive').textContent = dl ? `#${dl.shortHash}` : '기록 없음';
+  $('cLiveMeta').textContent = dl ? `${when(dl.at)}${git.aheadOfLive > 0 ? ` · ${git.aheadOfLive}커밋 뒤처짐` : ' · 최신'}` : '대시보드 배포 기록 없음';
+
+  $('cFull').textContent = S.working ? `v${S.working.versionName} (vc${S.working.versionCode})` : '기준선 없음';
+  $('cNative').textContent = S.native.length ? `⚠️ 네이티브 변경 ${S.native.length}건` : '네이티브 변경 없음';
+
+  const lp = lastPatch();
+  $('otaCode').replaceChildren(...[...S.fulls].reverse().map(f =>
+    new Option(`vc${f.versionCode}  ·  ${f.versionName}${released(f.versionCode) ? '  ·  출시 확인' : '  ·  출시 미확인 (조회·중지)'}`, f.versionCode)));
+  $('otaCode').value = cur?.versionCode || '';
+  const active = S.activePatch;
+  const liveLabel = active && !active.stopped ? `P${active.patch} 발행 중` : active ? '중지됨' : '발행 기록 없음';
+  $('otaSummary').textContent = cur ? `vc${cur.versionCode} 전용 · 기록상 ${liveLabel} · 다음 P${S.nextPatch}` : '풀빌드 기록이 없습니다.';
+  $('otaHistoryTitle').textContent = cur ? `📦 vc${cur.versionCode} OTA 패치 기록` : '📦 OTA 패치 기록';
+  $('cPatch').textContent = cur ? `vc${cur.versionCode} · ${liveLabel}` : '-';
+  $('emergency').textContent = '긴급 조치 · 중지 및 되돌리기' + (cur ? ' · vc' + cur.versionCode : '');
+  const others = S.offers.filter(o => released(o.versionCode) && o.versionCode !== cur?.versionCode).reverse();
+  $('moreTargets').hidden = !others.length || !S.canPatch;
+  $('extraCodes').innerHTML = others.map(o => `<label><input type="checkbox" value="${o.versionCode}"> vc${o.versionCode} · P${o.next}</label>`).join('');
+  updatePatchLabel();
+  $('pendingCodes').replaceChildren();
+  for (const offer of S.offers.filter(o => released(o.versionCode) && o.pending)) {
+    const button = document.createElement('button');
+    button.className = 'secondary';
+    button.disabled = offer.versionCode === cur?.versionCode;
+    button.textContent = `vc${offer.versionCode} P${offer.pending} · ${button.disabled ? '선택됨' : '선택'}`;
+    button.onclick = () => {
+      if (loadingTarget) return;
+      $('otaCode').value = offer.versionCode;
+      $('otaCode').onchange();
+    };
+    $('pendingCodes').append(button);
+  }
+  $('btnRollback').textContent = cur ? `vc${cur.versionCode} 되돌리기 패치 만들기` : '되돌리기';
+  $('btnStop').textContent = active && !active.stopped ? `vc${cur.versionCode} P${active.patch} 중지` : '패치 중지';
+  $('btnPublish').textContent = lp ? `vc${cur.versionCode} P${lp.patch} 발행` : '최신 패치 발행';
+  $('cPatchMeta').textContent = S.canPatch ? `패치 가능 (${S.changed.length}파일)` : (S.reason ? '대기/제한' : '최신');
+
+  const reason = $('reason');
+  const isBenignReason = !S.reason || /바뀐 웹 파일이 없습니다|내용이 같습니다/.test(S.reason);
+  reason.textContent = isBenignReason ? '' : S.reason;
+  reason.hidden = isBenignReason;
+
+  $('panelPublish').className = 'panel' + (v.action === 'publish' && v.steps[0] === '라이브 OTA 파일 확인' ? ' highlight' : '');
+  // 패널 강조
+  $('panelGit').className = `panel ${(v.action !== 'ota' && (git.dirtyCount > 0 || git.unpushed > 0)) ? 'highlight' : ''}`;
+  $('panelDeploy').className = `panel ${v.action === 'server_only' || v.steps?.[0]?.includes('배포') ? 'highlight' : ''}`;
+  $('panelOta').className = `panel ${v.action === 'ota' ? 'highlight' : ''}`;
+  $('panelFull').className = `panel ${v.action === 'full' ? 'highlight-warn' : ''}`;
+
+  // Step 1: Git
+  $('badgeGit').textContent = (git.dirtyCount > 0 || git.unpushed > 0) ? `미커밋 ${git.dirtyCount} / 미푸시 ${git.unpushed}` : '깨끗함';
+  $('btnGitPush').disabled = (git.dirtyCount === 0 && git.unpushed === 0);
+  const sf = git.sinceLiveFiles || { native: [], web: [], server: [], data: [], other: [] };
+  $('areaChips').innerHTML = [
+    sf.native.length ? `<span class="area-chip native">네이티브 ${sf.native.length}</span>` : '',
+    sf.web.length ? `<span class="area-chip web">웹 ${sf.web.length}</span>` : '',
+    sf.server.length ? `<span class="area-chip server">서버 ${sf.server.length}</span>` : '',
+    sf.data.length ? `<span class="area-chip data">데이터 ${sf.data.length}</span>` : '',
+    sf.other.length ? `<span class="area-chip">기타 ${sf.other.length}</span>` : '',
+  ].filter(Boolean).join('') || '<span class="area-chip">누적 변경 없음</span>';
+  $('dirtyTable').innerHTML = (git.dirtyFiles && git.dirtyFiles.length)
+    ? git.dirtyFiles.map((d) => `<tr><td><b>${esc(d.status)}</b></td><td>${esc(d.path)}</td></tr>`).join('')
+    : '<tr><td colspan="2" class="muted">미커밋 변경 파일 없음</td></tr>';
+
+  // Step 2: Deploy
+  $('badgeDeploy').textContent = git.aheadOfLive > 0 ? `라이브 ${git.aheadOfLive}커밋 뒤처짐` : (dl ? '라이브 최신' : '미배포');
+  $('deployUrls').innerHTML = `테스트: <a href="${esc(S.config.testApiBase || '#')}" target="_blank" rel="noopener" style="color:#7dd3fc">${esc(S.config.testApiBase || '-')}</a> · 라이브: <a href="${esc(S.config.apiBase || '#')}" target="_blank" rel="noopener" style="color:#86efac">${esc(S.config.apiBase || '-')}</a>`;
+
+  // Step 3: OTA
+  const pendingPublish = !!cur && cur.status === 'built' && lp && !lp.published && !lp.stopped;
+  $('badgeOta').textContent = S.stalePatch ? `P${lp.patch} 이후 변경 있음` : (S.canPatch ? 'OTA 가능' : (S.native.length ? '네이티브 변경으로 잠금' : (pendingPublish ? `P${lp.patch} 발행 대기` : '대기')));
+  $('patchNote').textContent = S.canPatch
+    ? `풀빌드 대비 ${S.changed.length}개 (${kb(S.changedBytes)}) · ${lp ? 'P' + lp.patch : '기준선'} 이후 내용 변경 ${S.sinceLast}개 (버전 표기 제외)`
+    : (S.reason || '바뀐 웹 파일이 없습니다.');
+  $('btnPatch').disabled = !S.canPatch;
+  renderChanged();
+
+  $('btnVerifyPatch').disabled = !cur || cur.status !== 'built' || !lp;
+  if ($('verifyPatchStatus').dataset.version !== (lp?.otaVersion || '')) showPatchVerification(null);
+  $('btnPublish').disabled = !released(cur?.versionCode) || !pendingPublish || S.stalePatch || (lp.kind !== 'rollback' && S.native.length > 0);
+  $('btnStop').disabled = !cur || cur.status !== 'built' || !active || !!active.stopped;
+  const showStop = conflict && cur?.versionCode === work.versionCode;
+  $('emergency').parentElement.hidden = !!showStop;
+  $('publishAuth').hidden = !!showStop;
+  $('pubNote').innerHTML = S.stalePatch
+    ? `P${lp.patch}에 최근 웹 변경 ${S.sinceLast}건이 없습니다. 1단계 패치 만들기를 먼저 실행하세요.`
+    : pendingPublish
+    ? `발행 대기: <b>P${lp.patch}</b> (${esc(lp.otaVersion)}). 라이브 배포가 끝났다면 아래 버튼으로 파일을 확인하고 발행하세요.`
+    : (lp ? `최신 패치 P${lp.patch} · ${lp.stopped ? '중지됨' : (lp.published ? '발행 완료' : '미발행')}` : '발행할 패치가 없습니다.');
+
+  // Step 4: Fullbuild & Rollback
+  $('badgeFull').textContent = candidate ? 'vc' + work.versionCode + ' 출시 준비' : (v.action === 'full' ? '권장됨' : '빌드 불필요');
+  if (!$('fName').value) $('fName').value = S.platform.versionName;
+  if (!$('fCode').value) $('fCode').value = String(S.platform.versionCode);
+
+  const t = $('target');
+  const prev = t.value;
+  t.innerHTML = '<option value="base">풀빌드 내용 (APK와 같은 파일)</option>' + S.patches.map((p) => `<option value="${p.patch}">P${p.patch} (${esc(p.otaVersion)})</option>`).join('');
+  if (prev && [...t.options].some((o) => o.value === prev)) t.value = prev;
+  if (cur && !released(cur.versionCode)) {
+    $('btnPatch').textContent = '출시 전 OTA 생성 잠금';
+    $('badgeOta').textContent = '출시 미확인';
+    $('btnPublish').textContent = '출시 전 발행 잠금';
+    $('pubNote').textContent = showStop ? '화면 상단에서 이 버전의 신규 다운로드를 중지할 수 있습니다.' : (active && !active.stopped ? '긴급 조치에서 중지할 수 있습니다.' : '현재 중지할 발행 기록이 없습니다.');
+  }
+  $('btnRollback').disabled = !released(cur?.versionCode) || !cur || cur.status !== 'built';
+
+  renderHistoryTables();
+}
+
+function renderHistoryTables() {
+  if (!S) return;
+  const git = S.git || {};
+  const pl = S.pipeline || { deploys: {}, events: [] };
+  renderPagedTable('timeline', pl.events || [], 4, '아직 대시보드 실행 기록이 없습니다', (e) =>
+    `<tr><td>${esc(when(e.at))}</td><td>${esc(EVENT_KO[e.type] || e.type)}</td><td><code>${esc(e.shortHash || '-')}</code></td><td>${esc(e.summary)}</td></tr>`);
+  renderPagedTable('gitLog', git.recentCommits || [], 3, '커밋 기록 없음', (c) =>
+    `<tr><td><code>${esc(c.short)}</code></td><td>${esc(when(c.date))}</td><td>${esc(c.subject)}</td></tr>`);
+  renderPagedTable('fulls', [...(S.fulls || [])].reverse(), 3, '없음', (f) =>
+    `<tr><td>${esc(f.versionName)}</td><td>${f.versionCode}</td><td>${esc(when(f.builtAt))}</td></tr>`);
+  renderPagedTable('patches', [...(S.patches || [])].reverse(), 3, '없음', (p) => {
+    const st = p.stopped ? '중지' : p.published ? `발행 ${esc(when(p.publishedAt))}` : '미발행';
+    const kind = p.kind === 'rollback' ? ` (되돌리기 ${esc(p.rollbackTo)})` : '';
+    return `<tr><td>P${p.patch}${kind}<br><span class="muted">${esc(p.otaVersion)}</span></td><td>${p.files}개 · ${kb(p.bytes || 0)}</td><td>${st}</td></tr>`;
+  });
+}
+
+function renderChanged() {
+  const q = $('filter').value.trim().toLowerCase();
+  const rows = (S.changed || []).filter((c) => !q || c.name.toLowerCase().includes(q));
+  const shown = rows.slice(0, 400);
+  $('changed').innerHTML = shown.length
+    ? shown.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.kind)}</td><td>${kb(c.size)}</td></tr>`).join('')
+      + (rows.length > shown.length ? `<tr><td colspan="3" class="muted">... 외 ${rows.length - shown.length}개</td></tr>` : '')
+    : '<tr><td colspan="3" class="muted">바뀐 웹 파일이 없습니다</td></tr>';
+}
+
+async function runJob(cmd, body, confirmText) {
+  if (['patch','verify-patch','publish','stop','rollback'].includes(cmd)) {
+    if (loadingTarget || !S?.current || Number($('otaCode').value) !== S.current.versionCode) {
+      showErr('OTA 대상 조회가 끝난 뒤 다시 실행하세요.');
+      return;
+    }
+    body.targetCode = S.current.versionCode;
+    body.expectedPatch = lastPatch()?.patch || 0;
+    const number = cmd === 'stop' ? S.activePatch?.patch : ['patch','rollback'].includes(cmd) ? S.nextPatch : body.expectedPatch;
+    if (confirmText) confirmText = `OTA 대상 · vc${body.targetCode} / P${number}\n${confirmText}`;
+  }
+  if (confirmText && !window.confirm(confirmText)) return;
+  return submitJob(cmd, body);
+}
+
+async function submitJob(cmd, body) {
+  try {
+    showErr('');
+    $('log').textContent = '';
+    since = 0;
+    await api('/api/run', { method: 'POST', body: JSON.stringify({ cmd, ...body }) });
+    if (body.adminKey) $('adminKey').value = '';
+    showPatchVerification(cmd === 'verify-patch' ? { status: 'running' } : null);
+    startPolling();
+    return true;
+  } catch (e) {
+    showErr(e.message);
+    return false;
+  }
+}
+
+function startPolling() {
+  if (polling) clearInterval(polling);
+  pollJob();
+  polling = setInterval(pollJob, 800);
+}
+
+async function pollJob() {
+  try {
+    const r = await api(`/api/job?since=${since}`);
+    if (r.lines && r.lines.length) {
+      const logEl = $('log');
+      logEl.textContent += (logEl.textContent ? '\n' : '') + r.lines.join('\n');
+      logEl.scrollTop = logEl.scrollHeight;
+      since = r.total;
+    }
+    const j = r.job;
+    if (!j) { $('jobInfo').textContent = ''; $('btnCancel').disabled = true; return; }
+    if (j.name === 'verify-patch' && j.targetCode === S.current?.versionCode) showPatchVerification(j);
+    const name = ({ patch:'패치 생성', 'git-push':'Git 올리기', 'deploy-test':'테스트 배포', 'deploy-live':'라이브 배포',
+      'verify-patch':'라이브 OTA 파일 확인', publish:'패치 발행', stop:'발행 중지', full:'풀빌드', rollback:'되돌리기 패치', 'test-apk':'테스트 APK' })[j.name] || j.name;
+    const banner = $('jobBanner');
+    banner.hidden = j.status === 'ok';
+    banner.className = 'guide ' + (j.status === 'running' ? 'info' : 'warn');
+    banner.textContent = `${name} · ${STATUS_KO[j.status] || j.status} — 실행 로그 보기 ↓`;
+    $('jobInfo').textContent = `${name} · ${STATUS_KO[j.status] || j.status}${j.code != null ? ` (종료 ${j.code})` : ''}`;
+    $('btnCancel').disabled = j.status !== 'running';
+    if (j.status === 'running' && !polling) polling = setInterval(pollJob, 800);
+    if (j.status !== 'running') {
+      clearInterval(polling);
+      polling = null;
+      if (j.name === 'git-push') $('commitMsg').value = '';
+      await refresh(['full','record-store'].includes(j.name) && j.status === 'ok' ? '' : $('otaCode').value);
+      if (j.name === 'deploy-test' || j.name === 'deploy-live') runOpsCheck();
+    }
+  } catch (e) {
+    showErr(e.message);
+  }
+}
+
+$('refresh').onclick = () => { refresh(); runOpsCheck(); };
+$('btnOpsCheck').onclick = runOpsCheck;
+$('filter').oninput = renderChanged;
+$('btnCancel').onclick = async () => {
+  if (!window.confirm('실행 중인 작업을 취소할까요?')) return;
+  await api('/api/cancel', { method: 'POST', body: '{}' });
+};
+
+$('btnGitPush').onclick = () => {
+  const message = $('commitMsg').value.trim();
+  const branch = S?.git?.branch || 'HEAD';
+  runJob('git-push', { message }, `precheck 검증 후 현재 브랜치(${branch})로 커밋 · 푸시할까요?`);
+};
+$('btnDeployTest').onclick = () => runJob('deploy-test', {}, 'precheck 검증 후 테스트 서버(test)에 배포할까요?');
+$('btnDeployLive').onclick = () => runJob('deploy-live', {}, '⚠️ 정말 [라이브 프로덕션 서버]에 정식 배포할까요?\n(precheck → Worker → Pages 라이브 배포)');
+$('btnSaveOutputDir').onclick = async () => {
+  const outputDir = $('outputDirInput').value.trim();
+  if (!outputDir) { showErr('저장 폴더 경로를 입력하세요.'); return; }
+  try {
+    showErr('');
+    const r = await api('/api/output-dir', { method: 'POST', body: JSON.stringify({ outputDir }) });
+    $('outputDirInput').value = r.resolvedOutputDir;
+    $('outputDirStatus').textContent = r.resolvedOutputDir;
+    $('outputDirHint').innerHTML = `✅ 저장됨 — 풀빌드 APK·AAB: <code>${esc(r.resolvedOutputDir)}</code> · OTA 패치 사본: <code>${esc(r.resolvedOutputDir)}\\patches\\</code>`;
+    await refresh();
+  } catch (e) { showErr(e.message); }
+};
+$('btnOpenOutputDir').onclick = async () => {
+  try {
+    showErr('');
+    await api('/api/open-output-dir', { method: 'POST', body: '{}' });
+  } catch (e) { showErr(e.message); }
+};
+function extras() {
+  return [...$('extraCodes').querySelectorAll('input:checked')].map(input => {
+    const targetCode = Number(input.value);
+    return { targetCode, expectedPatch: S.offers.find(o => o.versionCode === targetCode).latest };
+  });
+}
+function updatePatchLabel() {
+  const labels = [`vc${S.current?.versionCode} P${S.nextPatch}`, ...extras().map(t => `vc${t.targetCode} P${S.offers.find(o => o.versionCode === t.targetCode).next}`)];
+  $('btnPatch').textContent = S.current ? labels.join(' + ') + ' 만들기' : '패치 만들기';
+}
+$('extraCodes').onchange = updatePatchLabel;
+$('btnPatch').onclick = () => {
+  const additionalTargets = extras();
+  const more = additionalTargets.map(t => `추가 대상 · vc${t.targetCode} / P${S.offers.find(o => o.versionCode === t.targetCode).next}\n`).join('');
+  runJob('patch', { outputDir: $('outputDirInput').value.trim(), additionalTargets }, more + '로컬 패치만 생성할까요? 배포와 발행은 별도입니다.');
+};
+$('btnVerifyPatch').onclick = () => runJob('verify-patch', {});
+$('btnPublish').onclick = () => {
+  const adminKey = $('adminKey').value.trim();
+  if (!adminKey) { showErr('ADMIN_KEY를 입력하세요.'); return; }
+  runJob('publish', { adminKey }, '최신 OTA 패치를 라이브 앱에 발행할까요? (라이브 배포 완료 필수)');
+};
+$('btnStop').onclick = () => {
+  const adminKey = $('adminKey').value.trim();
+  if (!adminKey) { showErr('ADMIN_KEY를 입력하세요.'); return; }
+  runJob('stop', { adminKey }, '선택한 버전의 새 다운로드만 중지할까요? 이미 받은 패치는 유지됩니다.');
+};
+$('recordStore').onclick = () => {
+  const { versionCode, builtAt } = S.working;
+  runJob('record-store', { versionCode, builtAt }, `vc${versionCode} 버전이 실제로 스토어에 출시됐나요? 확인하면 로컬 OTA 대상에 추가됩니다. 스토어 업로드나 OTA 발행은 실행되지 않습니다.`);
+};
+$('btnFull').onclick = () => {
+  const versionName = $('fName').value.trim();
+  const versionCode = Number($('fCode').value);
+  const outputDir = $('outputDirInput').value.trim();
+  if (S.storeCodes.includes(versionCode)) return showErr('이미 출시한 버전코드입니다. 새 버전코드를 입력하세요.');
+  const offer = S.offers.find(o => o.versionCode === versionCode);
+  const warning = offer?.patch ? `주의 · vc${versionCode} P${offer.patch} 발행 기록이 있습니다. 서버에서 활성 상태면 빌드를 시작하지 않습니다.\n\n` : '';
+  runJob('full', { versionName, versionCode, outputDir }, `${warning}v${versionName} (versionCode ${versionCode}) 라이브 APK + AAB 풀빌드를 시작할까요?\n저장 위치: ${outputDir || 'Build'}`);
+};
+$('btnTestApk').onclick = () => {
+  const outputDir = $('outputDirInput').value.trim();
+  const testHost = S?.config?.testApiBase || '테스트 서버';
+  runJob('test-apk', { outputDir }, `테스트 서버(${testHost})에 연결되는 QA용 APK를 빌드할까요?\n(라이브 기준선/AAB는 변경되지 않습니다)\n저장 위치: ${outputDir || 'Build'}`);
+};
+$('btnRollback').onclick = () => {
+  const target = $('target').value;
+  runJob('rollback', { target }, `대상(${target})으로 되돌리기 패치를 만들까요?`);
+};
+
+refresh().then(() => { runOpsCheck(); pollJob(); });
+</script>
+</body>
+</html>

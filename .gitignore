@@ -1,0 +1,15 @@
+node_modules/
+Build/
+ota_out/
+release/release.config.json
+release/state.json
+release/pipeline_history.json
+release/baselines/
+*.jks
+*.keystore
+.env
+.dev.vars
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

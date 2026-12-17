@@ -1,0 +1,28 @@
+{
+  "name": "release-control-tower",
+  "version": "1.0.0",
+  "description": "Zero-dependency local web control tower for Git, Cloudflare Pages, Capacitor Android builds, and multi-version Web OTA patching & rollback.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "release-control-tower": "./tools/release_dashboard.cjs",
+    "release-tower-cli": "./tools/release.cjs"
+  },
+  "scripts": {
+    "start": "node tools/release_dashboard.cjs",
+    "release": "node tools/release.cjs",
+    "test": "node e2e/release_dashboard_e2e.cjs"
+  },
+  "keywords": [
+    "capacitor",
+    "ota",
+    "cloudflare-pages",
+    "release-automation",
+    "android",
+    "devops",
+    "local-dashboard",
+    "zero-dependency"
+  ]
+}
